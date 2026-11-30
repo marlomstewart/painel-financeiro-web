@@ -1,5 +1,85 @@
 # Segurança da cadeia Web — PR #1
 
+## Revisão de 30/11/2026
+
+O head local e remoto de partida era `0c683cbb0df1ff87c99535fc4bb686c995d8c600`, na branch
+`codex/reconciliacao-bcb`. A [CI 44301804190](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/44301804190)
+passou com 135 testes e build. O checkout registrado no log foi
+`d60cccb1ff5e92d22301c103698c380117e93669`, merge sintético com a base `d6bccdb`.
+O PR segue em rascunho. A edição local em `PROJECT_STATE.md` sobre o teste em aparelho físico
+foi preservada fora do commit desta revisão.
+
+| Auditoria npm do lockfile | 18/11 após a correção | 30/11 antes | 30/11 depois |
+|---|---:|---:|---:|
+| Pacotes afetados, incluindo pais | 14 | 4 | 4 |
+| Altos | 12 | 0 | 0 |
+| Moderados | 2 | 4 | 4 |
+| Baixos e críticos | 0 | 0 | 0 |
+| Auditoria sem dev | 0 | 0 | 0 |
+
+O lockfile é o mesmo nas três colunas (blob Git `b8b6713c12576595715e4874b4fbd2e16283b668`).
+Os 12 registros altos de 18/11 propagavam picomatch. Na consulta atual, o npm registra os
+dois pais `workbox-build` e `vite-plugin-pwa` como moderados pela cadeia glob/minimatch.
+São quatro pacotes marcados e dois avisos ativos. Consulte o [snapshot de 30/11](security/web-pr1-20261130.json)
+e a [auditoria de 18/11](security/web-pr1-20261118-after.json).
+
+### Picomatch e deepmerge
+
+O GitHub retirou o aviso de picomatch em 18/11, às 15:38:56 UTC, por concluir que o comportamento
+relatado não era um problema de segurança. A consulta por avisos que afetam a versão 4.0.7 retornou
+o registro retirado, e o npm deixou de apontá-lo. A versão mais recente publicada continua **4.0.7**.
+Os pais atuais Vite 8.3.6, Vitest 4.1.12, tinyglobby 0.2.17 e pluginutils 5.4.0 resolvem a mesma
+cópia. A retirada substitui a classificação de risco alto de 18/11 e dispensa atualização por esse
+aviso. A retirada anterior de deepmerge continua registrada no histórico abaixo.
+[GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+
+### Correções disponíveis e limites dos pais
+
+- A cadeia instalada é `vite-plugin-pwa@1.3.0 → workbox-build@7.4.1 → glob@11.1.0 → minimatch@10.2.5`.
+  Workbox declara glob `^11.0.1`. A série 11 termina em 11.1.0, que pede minimatch `^10.1.1`.
+  A 10.2.6 é a última versão do minimatch 10 e ainda integra a faixa afetada.
+- O aviso oficial de glob foi atualizado em 30/11. As faixas vigentes são `>=9 <13.0.7` e
+  `>=14.0.0 <=14.0.1`, com correções em 13.0.7 e 14.0.2. A resposta do npm ainda trazia
+  a faixa anterior `>=9 <=14.0.1`. Ambas incluem o glob 11.1.0 instalado.
+  [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)
+- O ramo upstream `v7` do Workbox já declara glob `^13.0.6`, mas o npm ainda publica 7.4.1
+  com glob `^11.0.1`. Uma versão publicada com a faixa 13 poderia usar glob 13.0.7 para
+  corrigir o aviso de glob, porém o glob 13.0.7 ainda pede minimatch `^10.2.2`.
+  Para cobrir também minimatch, avaliar um futuro Workbox que permita glob 14.0.2 ou posterior
+  com minimatch corrigido no lockfile. Glob 14.0.2 pede minimatch `^11.0.0` e precisa
+  resolver pelo menos 11.0.1. Glob 15.0.0 pede `^11.0.5`.
+  [Código upstream do Workbox](https://github.com/GoogleChrome/workbox/blob/v7/packages/workbox-build/package.json)
+- Vite PWA 2.0.0 continua declarando Workbox `^7.4.1`. Atualizar apenas o plugin não
+  libera uma versão corrigida. A sugestão do npm de voltar para Vite PWA 1.1.0 foi descartada.
+  Como as correções publicadas para os dois avisos ficam fora das faixas atuais dos pais,
+  o checkpoint atualiza a auditoria e a documentação.
+
+### Riscos residuais e responsáveis propostos
+
+| Aviso | Onde se aplica | Mitigação proposta | Responsável e prazo sugeridos |
+|---|---|---|---|
+| [minimatch GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | Amplificação de trabalho no matcher usado pelo glob do precache. O caminho instalado é dev e usa padrões versionados de build. | Revisar alterações de padrões e lockfile. Executar builds de origem não confiável em runner isolado, sem segredos e com limites de tempo e recursos. Priorizar Workbox que resolva minimatch 11.0.1 ou superior. | Manutenção Web consulta versão/backport até **03/12/2026**. Responsável pela liberação decide a alternativa até **07/12/2026**. |
+| [glob GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) | Travessia assíncrona pode prosseguir após cancelamento. O precache usa `globSync` sem `AbortSignal` em `workbox-build/build/lib/get-file-details.js`. O vetor do aviso não está presente nessa chamada. | Manter diretório de build controlado e timeout externo do job. Avaliar versão publicada do Workbox que aceite glob corrigido. Validar precache, sessão e fila offline se o gerador mudar. | Manutenção Web com suporte de CI verifica versão e impacto até **03/12/2026**. Responsável pela liberação decide a alternativa até **07/12/2026**. |
+
+As mitigações adicionais de runner são propostas. O workflow atual já limita o job a 10 minutos.
+A decisão sobre cada risco residual cabe ao responsável pela liberação.
+
+### Validação de 30/11
+
+- Node 24.19.0 e npm 11.17.0. `npm ls` confirmou a árvore instalada.
+  `npm test` passou **135/135 em 26 arquivos**, incluindo aviso de caixa, combustível e fila offline.
+  `npm run lint` terminou com **zero erros e 11 avisos existentes**.
+- `npm run build` em diretório separado gerou `sw.js`, `workbox-9c191d2f.js` e **39 entradas**
+  de precache, com arquivos presentes. Os **37 arquivos** são idênticos ao baseline local da
+  validação de 18/11. SHA-256 do SW
+  `60652b26540ab1205e188f7b695af5b448b1ec6870833aa2c355dbb41c4078d8`.
+  Como a cadeia PWA e o SW ficaram iguais, a validação desta revisão é por equivalência de
+  build. O smoke anterior continua como evidência separada de atualização e preservação da fila.
+- [CI do PR](https://github.com/marlomstewart/painel-financeiro-web/pull/1/checks) executa testes
+  e build sobre o merge sintético. O resultado local de lint não faz parte desse job.
+
+## Histórico da revisão de 18/11/2026
+
 Revisão: **18/11/2026**. Worktree `painel-financeiro-web-reconciliacao`, branch
 `codex/reconciliacao-bcb`. Head inicial confirmado:
 `4fc7a54f7b64ca5b619b80fe23283bed3fb8f263`.

@@ -1,0 +1,222 @@
+{
+  "date": "2026-11-30",
+  "sourceHead": "0c683cbb0df1ff87c99535fc4bb686c995d8c600",
+  "lockfileGitBlob": "b8b6713c12576595715e4874b4fbd2e16283b668",
+  "registry": "https://registry.npmjs.org/",
+  "node": "24.19.0",
+  "npm": "11.17.0",
+  "commands": {
+    "full": "npm audit --json",
+    "omitDev": "npm audit --omit=dev --json"
+  },
+  "fullBeforeAndAfterIdentical": true,
+  "versions": {
+    "node_modules/glob": {
+      "version": "11.1.0",
+      "dev": true
+    },
+    "node_modules/minimatch": {
+      "version": "10.2.5",
+      "dev": true
+    },
+    "node_modules/picomatch": {
+      "version": "4.0.7",
+      "dev": true
+    },
+    "node_modules/vite-plugin-pwa": {
+      "version": "1.3.0",
+      "dev": true
+    },
+    "node_modules/workbox-build": {
+      "version": "7.4.1",
+      "dev": true
+    }
+  },
+  "comparison": {
+    "source": "web-pr1-20261118-after.json",
+    "high": 12,
+    "moderate": 2,
+    "total": 14,
+    "omitDev": 0
+  },
+  "githubAdvisories": {
+    "glob": {
+      "id": "GHSA-3g3m-2fjr-6pw4",
+      "updatedAt": "2026-11-30T15:53:23Z",
+      "ranges": [
+        {
+          "affected": ">=9.0.0 <13.0.7",
+          "firstPatched": "13.0.7"
+        },
+        {
+          "affected": ">=14.0.0 <=14.0.1",
+          "firstPatched": "14.0.2"
+        }
+      ]
+    },
+    "minimatch": {
+      "id": "GHSA-g3hv-75wg-m249",
+      "affected": ">=7.0.0 <11.0.1",
+      "firstPatched": "11.0.1"
+    },
+    "picomatch": {
+      "id": "GHSA-fc5q-39xc-vjpf",
+      "withdrawnAt": "2026-11-18T15:38:56Z",
+      "withdrawalReason": "GitHub determined it was not a security issue"
+    }
+  },
+  "fullAudit": {
+    "auditReportVersion": 2,
+    "vulnerabilities": {
+      "glob": {
+        "name": "glob",
+        "severity": "moderate",
+        "isDirect": false,
+        "via": [
+          {
+            "source": 1244013,
+            "name": "glob",
+            "dependency": "glob",
+            "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
+            "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-400"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=9.0.0 <=14.0.1"
+          },
+          "minimatch"
+        ],
+        "effects": [
+          "workbox-build"
+        ],
+        "range": "9.0.0 - 14.0.1",
+        "nodes": [
+          "node_modules/glob"
+        ],
+        "fixAvailable": {
+          "name": "vite-plugin-pwa",
+          "version": "1.1.0",
+          "isSemVerMajor": true
+        }
+      },
+      "minimatch": {
+        "name": "minimatch",
+        "severity": "moderate",
+        "isDirect": false,
+        "via": [
+          {
+            "source": 1244623,
+            "name": "minimatch",
+            "dependency": "minimatch",
+            "title": "minimatch has potential denial of service via globparts amplification",
+            "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-405"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=7.0.0 <11.0.1"
+          }
+        ],
+        "effects": [
+          "glob"
+        ],
+        "range": "7.0.0 - 11.0.0",
+        "nodes": [
+          "node_modules/minimatch"
+        ],
+        "fixAvailable": {
+          "name": "vite-plugin-pwa",
+          "version": "1.1.0",
+          "isSemVerMajor": true
+        }
+      },
+      "vite-plugin-pwa": {
+        "name": "vite-plugin-pwa",
+        "severity": "moderate",
+        "isDirect": true,
+        "via": [
+          "workbox-build"
+        ],
+        "effects": [],
+        "range": ">=1.2.0",
+        "nodes": [
+          "node_modules/vite-plugin-pwa"
+        ],
+        "fixAvailable": {
+          "name": "vite-plugin-pwa",
+          "version": "1.1.0",
+          "isSemVerMajor": true
+        }
+      },
+      "workbox-build": {
+        "name": "workbox-build",
+        "severity": "moderate",
+        "isDirect": false,
+        "via": [
+          "glob"
+        ],
+        "effects": [
+          "vite-plugin-pwa"
+        ],
+        "range": ">=7.4.0",
+        "nodes": [
+          "node_modules/workbox-build"
+        ],
+        "fixAvailable": {
+          "name": "vite-plugin-pwa",
+          "version": "1.1.0",
+          "isSemVerMajor": true
+        }
+      }
+    },
+    "metadata": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 4,
+        "high": 0,
+        "critical": 0,
+        "total": 4
+      },
+      "dependencies": {
+        "prod": 13,
+        "dev": 585,
+        "optional": 82,
+        "peer": 8,
+        "peerOptional": 0,
+        "total": 597
+      }
+    }
+  },
+  "omitDevAudit": {
+    "auditReportVersion": 2,
+    "vulnerabilities": {},
+    "metadata": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 13,
+        "dev": 585,
+        "optional": 82,
+        "peer": 8,
+        "peerOptional": 0,
+        "total": 597
+      }
+    }
+  }
+}

@@ -1,22 +1,22 @@
 # Estado atual — Web FinControle
 
-**Atualizado em:** 18/11/2026
+**Atualizado em:** 30/11/2026
 
 ## Objetivo atual
 
-PR Web #1: revisão de segurança sobre o head confirmado `4fc7a54f7b64ca5b619b80fe23283bed3fb8f263`.
-ESLint 10.3.0 → 10.15.0 e config-array 0.23.5 → 0.23.6 agora usam minimatch 11.0.9,
-por faixas declaradas pelos pais. Runtime e cadeia PWA preservados; sem force, downgrade ou override.
-Auditoria completa de 18/11: 16 → 14 pacotes afetados (12 altos mantidos, moderados 4 → 2);
-auditoria sem dev: zero antes/depois. A contagem antiga de 05/11 foi substituída pela consulta atual.
-Restam minimatch/glob sob Workbox e picomatch; o advisory deste último, atualizado em 17/11,
-agora alcança 4.0.7 e não tem correção publicada. Prova local limitada reproduziu ReDoS do componente.
-O advisory de deepmerge foi retirado em 16/11 por não descrever vulnerabilidade: não é risco ativo,
-nem correção de versão ou aceite. Snapshots históricos preservados.
-**Riscos residuais sem aceite:** relatório individual com exposição, mitigação, alternativas,
-esforço e prazos propostos em `docs/SEGURANCA_BUILD_PR1.md`; auditorias completas em
-`docs/security/web-pr1-20261118-{before,after}.json`. Recomenda-se bloquear liberação por picomatch;
-nenhum prazo ou aceite foi assumido pelo responsável.
+PR Web #1: auditoria de 30/11 sobre `0c683cb`. A CI 44301804190 foi reconferida nos logs:
+`d60cccb1ff5e92d22301c103698c380117e93669` foi o merge efetivamente testado.
+A auditoria do mesmo lockfile passou de 14 registros em 18/11 para 4 moderados e 0 altos
+em 30/11, com zero sem dependências dev. O aviso de picomatch foi retirado oficialmente.
+Permanecem glob e minimatch na cadeia do Workbox, com dois pais marcados por propagação.
+O backport de glob 13.0.7 não entra na faixa `^11.0.1` do Workbox publicado.
+A cadeia ESLint mantém minimatch 11.0.9. Consulte `docs/SEGURANCA_BUILD_PR1.md`
+e `docs/security/web-pr1-20261130.json` para versões, mitigações, responsáveis e prazos
+propostos. A decisão sobre os riscos residuais cabe ao responsável pela liberação.
+
+Validação em 30/11: 135/135 testes, lint sem erros com 11 avisos existentes e build com
+39 entradas de precache. Os 37 arquivos gerados, incluindo o SW, conferem com o baseline
+de 18/11. A publicação desta revisão abrange a documentação e o snapshot da auditoria.
 
 Validação em 18/11: npm ci, 135/135 testes em 26 arquivos, lint zero erros/11 avisos e build/PWA
 com 39 entradas. SW idêntico ao do head anterior. Repetido smoke real c812a3b → build atual,
@@ -471,8 +471,6 @@ para testar o contrato datado; confirmar `VITE_API_URL` de HML antes do smoke.
 3. Seguir `../painel-financeiro-api/docs/RECONCILIACAO_MAIN_HML.md` para a janela de produção:
    main dispara deploy automático; controlar escritores antigos e atualizar abas/PWA antes de reabrir.
 4. Confirmar no desktop/mobile os resumos/emojis, rateio de faturas e orçamento de metas preservados.
-5. Resolver ou obter decisão explícita sobre minimatch/Workbox, glob/Workbox e picomatch,
-   conforme as propostas individuais de `docs/SEGURANCA_BUILD_PR1.md`. Picomatch é bloqueio
-   de segurança recomendado para liberação; deepmerge teve advisory retirado, não risco aceito.
-   A CI da correção está certificada acima; conferir também o head documental final e seu merge.
-   Demais pendências seguem no backlog canônico da API.
+5. Reavaliar glob e minimatch na cadeia Workbox até 03/12/2026, conforme as propostas de
+   `docs/SEGURANCA_BUILD_PR1.md`. O responsável pela liberação decide a alternativa
+   para cada risco residual. Demais pendências seguem no backlog canônico da API.
