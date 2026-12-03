@@ -1,8 +1,14 @@
 # Estado atual — Web FinControle
 
-**Atualizado em:** 15/10/2026
+**Atualizado em:** 03/12/2026
 
 ## Objetivo atual
+
+Publicação Web da separação entre total lançado, contas fixas a lançar e total previsto no
+modal de faturas. A data exibida é a da cobrança em Fortaleza, enquanto o fechamento define a
+competência de destino. A conta gerada antecipadamente aparece uma vez na prévia e, a partir da
+data programada, no total lançado. O Resultado previsto considera apenas a fração pessoal.
+Esta entrega usa a base de produção da Web e preserva a API e as reconciliações em revisão.
 
 Alerta de projeção do combustível publicado em 15/10 (`10f2b61`, Vercel READY, CI aprovada),
 isolado sobre `bbefd4e`. O Raio-X agora alerta também quando o total previsto

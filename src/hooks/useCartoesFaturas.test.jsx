@@ -29,11 +29,10 @@ test('fatura usa todos os participantes, preserva rateio ap처s recebimento e esc
   })
   result.current.verFaturasPorCartao()
   const config = props.modal.setConfig.mock.calls[0][0]
-  expect(config.itens).toEqual([{
-    nome: 'Meu cart찾o', total: 100, pago: 0, pendente: 100, gastoPessoal: 50,
+  expect(config.itens).toMatchObject([{
+    id: 'card_com_id', nome: 'Meu cart찾o', total: 100, pago: 0, pendente: 100, gastoPessoal: 50,
     listaTerceiros: [{ nome: 'Ana', valor: 30 }, { nome: 'Bia', valor: 20 }],
   }])
-  expect(config.cartaoIds).toEqual({ 'Meu cart찾o': 'card_com_id' })
 
   rerender({ lista: [compra({ participantes: participantes.map(p => ({ ...p, recebido: true })) })] })
   result.current.verFaturasPorCartao()
@@ -61,10 +60,48 @@ test('estorno abate a fatura e as partes dos participantes em centavos por cart�
   ])
   const { result } = renderHook(() => useCartoesFaturas(props))
   result.current.verFaturasPorCartao()
-  expect(props.modal.setConfig.mock.calls[0][0].itens).toEqual([{
+  expect(props.modal.setConfig.mock.calls[0][0].itens).toMatchObject([{
     nome: 'Meu cart찾o', total: 105, pago: 90, pendente: 15, gastoPessoal: 60,
     listaTerceiros: [{ nome: 'Ana', valor: 27 }, { nome: 'Bia', valor: 18 }],
   }])
+})
+
+test.each([true, false])('fatura atual na virada em Fortaleza, conta gerada: %s', gerada => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date('2026-12-08T02:59:59Z'))
+    const assinatura = { id: 'stream', nome: 'Assinatura', valorPadrao: 50, vencimento: 8, forma_pagamento: 'credito_card_com_id' }
+    const transacoes = [compra({ valorParcela: 800 })]
+    if (gerada) transacoes.push(compra({ id: 'fixa_stream_12_2026', descricao: 'Assinatura', valorParcela: 50, dataCompra: '2026-12-08' }))
+    const props = {
+      ...criarProps(transacoes), dataVis: { mes: 12, ano: 2026 }, contasFixas: [assinatura],
+      cartoes: [{ id: 'card_com_id', nome: 'Meu cart찾o', melhorDia: 20 }]
+    }
+    const { result } = renderHook(() => useCartoesFaturas(props))
+    const abrir = () => {
+      result.current.verFaturasPorCartao()
+      return props.modal.setConfig.mock.lastCall[0]
+    }
+
+    const dia7 = abrir()
+    expect(dia7.itens[0]).toMatchObject({
+      total: 800, totalPrevisto: 850,
+      contasFixasALancar: [{ descricao: 'Assinatura', dataPrevista: '2026-12-08', valorFatura: 50 }]
+    })
+    const modalDia7 = render(<Modal config={dia7} onClose={props.modal.close} />)
+    expect(screen.getByText('Total da fatura').parentElement.textContent).toMatch(/800,00/)
+    expect(screen.getByText('Total previsto da fatura').parentElement.textContent).toMatch(/850,00/)
+    expect(screen.getByText('08/12/2026')).toBeTruthy()
+    expect(screen.getAllByText('Assinatura')).toHaveLength(1)
+    modalDia7.unmount()
+
+    vi.setSystemTime(new Date('2026-12-08T03:00:00Z'))
+    const dia8 = abrir()
+    expect(dia8.itens[0]).toMatchObject({ total: gerada ? 850 : 800, totalPrevisto: 850 })
+    expect(dia8.itens[0].contasFixasALancar).toHaveLength(gerada ? 0 : 1)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test.each([

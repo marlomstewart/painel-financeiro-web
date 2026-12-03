@@ -222,7 +222,7 @@ test('prévia futura usa somente compromissos e rendas da competência, sem sald
       ],
       faturas: [
         { id: 'cartao', descricao: 'Compra no cartão', origem: 'Lançamento no cartão', valor: 100, valorFatura: 200, cartao: 'Nubank', terceiros: [{ nome: 'Ana', valor: 80 }, { nome: 'Bia', valor: 20 }] },
-        { id: 'fixa_internet_10_2026', descricao: 'Internet', origem: 'Conta fixa', valor: 400, valorFatura: 400, cartao: 'Nubank', terceiros: [] }
+        { id: 'fixa_internet_10_2026', descricao: 'Internet', origem: 'Conta fixa', valor: 400, valorFatura: 400, cartao: 'Nubank', terceiros: [], dataPrevista: '2026-09-25', contaSemLancamento: true }
       ],
       metas: [
         { id: 'meta_alimentacao', descricao: 'Alimentação', origem: 'Reserva adicional até o orçamento', orcamento: 1100, jaLancado: 1100, previsto: 1100, valor: 0 },
@@ -230,11 +230,11 @@ test('prévia futura usa somente compromissos e rendas da competência, sem sald
       ]
     },
     faturasPorCartao: [{
-      id: 'card', nome: 'Nubank', total: 600, pessoal: 500,
+      id: 'card', nome: 'Nubank', pessoal: 500,
       terceiros: [{ nome: 'Ana', valor: 80 }, { nome: 'Bia', valor: 20 }],
       itens: [
         { id: 'cartao', descricao: 'Compra no cartão', origem: 'Lançamento no cartão', valor: 100, valorFatura: 200, cartao: 'Nubank', terceiros: [{ nome: 'Ana', valor: 80 }, { nome: 'Bia', valor: 20 }] },
-        { id: 'fixa_internet_10_2026', descricao: 'Internet', origem: 'Conta fixa', valor: 400, valorFatura: 400, cartao: 'Nubank', terceiros: [] }
+        { id: 'fixa_internet_10_2026', descricao: 'Internet', origem: 'Conta fixa', valor: 400, valorFatura: 400, cartao: 'Nubank', terceiros: [], dataPrevista: '2026-09-25', contaSemLancamento: true }
       ]
     }]
   })
@@ -242,13 +242,57 @@ test('prévia futura usa somente compromissos e rendas da competência, sem sald
   result.current.abrirResumoCard('previa_faturas')
   render(modal.alert.mock.calls[0][0])
   assert.ok(screen.getByText('Total da fatura'))
-  assert.ok(screen.getByText('Seu gasto pessoal'))
+  assert.ok(screen.getByText('Sua parte no Resultado previsto'))
   assert.ok(screen.getByText('Ana'))
   assert.ok(screen.getByText('Bia'))
   fireEvent.click(screen.getByTitle('Clique para ver os lançamentos'))
   assert.ok(screen.getByText('Lançamento no cartão: Compra no cartão'))
-  assert.ok(screen.getByText('Conta fixa: Internet'))
+  assert.ok(screen.getByText('Internet'))
+  assert.ok(screen.getByText('25/09/2026'))
   vi.useRealTimers()
+})
+
+test('conta de dezembro aparece antes do fechamento na fatura de janeiro sem duplicar a parte pessoal', () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date('2026-12-08T02:59:59Z'))
+    const modal = { alert: vi.fn() }
+    const competencia = { mes: 1, ano: 2027 }
+    const lista = [
+      { id: 'compra', descricao: 'Compra', tipo: 'despesa', valorParcela: 800, status: 'pendente',
+        formaPagamento: 'credito_card', mesReferencia: 1, anoReferencia: 2027,
+        participantes: [{ nome: 'Ana', valorParcela: 100, recebido: true }] },
+      { id: 'fixa_stream_1_2027', descricao: 'Assinatura', tipo: 'despesa', valorParcela: 50, status: 'pendente',
+        formaPagamento: 'credito_card', dataCompra: '2027-01-08', mesReferencia: 1, anoReferencia: 2027,
+        participantes: [{ nome: 'Ana', valorParcela: 10 }] }
+    ]
+    const { result } = renderHook(() => useDashboard({
+      ...criarProps(competencia, lista), modal,
+      cartoes: [{ id: 'card', nome: 'Nubank', melhorDia: 8 }],
+      contasFixas: [{ id: 'stream', nome: 'Assinatura', vencimento: 8, valorPadrao: 50, forma_pagamento: 'credito_card' }]
+    }))
+    assert.equal(result.current.previaCompetenciaFutura.faturas, 740)
+    assert.equal(result.current.previaCompetenciaFutura.resultado, -740)
+    assert.deepEqual(result.current.previaCompetenciaFutura.faturasPorCartao[0].terceiros, [{ nome: 'Ana', valor: 110 }])
+
+    result.current.abrirResumoCard('previa_faturas')
+    const primeiro = render(modal.alert.mock.lastCall[0])
+    assert.match(screen.getByText('Total da fatura').parentElement.textContent, /800,00/)
+    assert.match(screen.getByText('Total previsto da fatura').parentElement.textContent, /850,00/)
+    assert.ok(screen.getByText('08/12/2026'))
+    primeiro.unmount()
+
+    vi.setSystemTime(new Date('2026-12-08T03:00:00Z'))
+    result.current.abrirResumoCard('previa_faturas')
+    const segundo = render(modal.alert.mock.lastCall[0])
+    assert.match(screen.getByText('Total da fatura').parentElement.textContent, /850,00/)
+    assert.match(screen.getByText('Total previsto da fatura').parentElement.textContent, /850,00/)
+    assert.ok(screen.getByText('Nenhuma cobrança prevista.'))
+    assert.equal(result.current.previaCompetenciaFutura.resultado, -740)
+    segundo.unmount()
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('mês atual mantém os indicadores atuais e não cria prévia futura', () => {

@@ -157,6 +157,14 @@
   o mês atual mantém sua reserva por abastecimentos ainda não atendidos (D-007). A revisão elimina
   a referência ao progresso do mês atual: não se importam valores de outra competência nem se
   criam lançamentos.
+- **Detalhamento de faturas:** o modal separa lançamentos da fatura e contas fixas a lançar.
+  A data programada usa o mês nominal da cobrança e o calendário de Fortaleza. O fechamento
+  escolhe a fatura de destino, que pode ser do mês seguinte. Uma conta gerada cujo dia ainda
+  não chegou aparece na prévia com o valor do lançamento. Quando o dia chega, ela entra no
+  total da fatura se existir. Sem lançamento, permanece na prévia. O ID determinístico criado
+  pelo gerador impede que a mesma conta entre novamente como compromisso estimado. No Resultado
+  previsto, considera-se apenas a fração pessoal. Parcelas de dívida ainda não geradas continuam
+  no resultado e são identificadas à parte no modal.
 - **Motivo:** separar a decisão orçamentária futura do caixa conciliado e impedir duplicidade entre
   compra no cartão e fatura.
 - **Consequência:** a prévia não é um fluxo de caixa nem altera lançamentos; seus detalhes devem
