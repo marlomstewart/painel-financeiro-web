@@ -4,11 +4,14 @@
 
 Ponto de partida `3821edd3603e6fe929c812b84553c8d0b1d63a57`, na branch
 `codex/reconciliacao-bcb`. Base atual `f480b8dace255450bcd99f0611bb1dd82fa8896b`.
-O merge `0328318b643b7ec1639b02c36b0a8d47a4514dfa` foi testado com a base anterior
-`d6bccdb`. A [CI 46638934086](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/46638934086/job/142612690567)
-comprovou `persist-credentials: false` naquele merge. O certificado do novo candidato deve
-corresponder ao checkout da [CI do PR](https://github.com/marlomstewart/painel-financeiro-web/pull/1/checks)
-sobre a nova base.
+O [job 145213105265](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47382224543/job/145213105265)
+aprovou o head de código `962248f19ed380ceb2c6fbd6e489a1d84391baf4`. O checkout
+registrou o merge `a2977224dfdb5b18c2ad39ef23eaf091f40b46d8`, com a base
+`f480b8d` e o head publicado como pais. A árvore do merge é idêntica à do head. Os
+logs confirmaram `persist-credentials: false`, instalação, 138/138 testes e build/PWA
+com 39 entradas de precache e `dist/sw.js`. Este registro documental acompanha o
+[status do head atual no PR](https://github.com/marlomstewart/painel-financeiro-web/pull/1/checks).
+O merge `0328318` e a CI 46638934086 são evidências históricas da base `d6bccdb`.
 
 ### Correções no lockfile
 
@@ -50,10 +53,13 @@ precisa entrar pela cadeia do Workbox. As cópias 11.0.9 do ESLint não têm ess
 | [minimatch GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | O Workbox passa o padrão versionado `**/*.{js,css,html,svg,png,ico}`; glob usa `new Minimatch`. Padrões da aplicação em execução não alimentam esse caminho. Runner Ubuntu hospedado, timeout de 10 minutos e checkout sem persistência de credencial no workflow. | Adiar aceite. Manutenção Web precisa de revisão independente de configuração, lockfile e CI no SHA final. Liberação decide em 07/12 após a evidência. Reavaliar ao sair versão compatível ou mudar padrão, lockfile ou CI. |
 | [minimatch GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) | A versão instalada está na faixa afetada por `escape()`. A chamada de precache inspecionada passa padrão fixo diretamente para glob/Minimatch e não usa essa função para texto fornecido pelo usuário. | Manter junto ao gate de minimatch. Web revisa as chamadas e a compatibilidade. Liberação decide em 07/12 após revisão independente. Antecipar se surgir uso de `escape()` com entradas variáveis ou patch compatível. |
 
-Enquanto a `main` estiver desprotegida, a revisão independente documenta o SHA inspecionado
-e não impede tecnicamente push ou merge. O proprietário informou que é o único mantenedor
-com acesso, portanto a revisão segue pendente. A configuração preserva `persist-credentials:
-false`. Nenhum aceite de risco foi registrado.
+O GitHub devolveu `protected: false` para a `main` em 04/12. Nesse estado a revisão
+independente documenta o SHA inspecionado e não atua como bloqueio de push ou merge. O proprietário
+informou que é o único mantenedor com acesso, portanto a revisão segue pendente. A CI verificou
+o runner Ubuntu hospedado e o checkout sem persistir credenciais. A especificação padrão de
+`ubuntu-latest` em repositório público é 4 vCPUs, 16 GB de memória e 14 GB de disco.
+[Especificação do GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories)
+Nenhum aceite de risco foi registrado.
 
 ### Validação do candidato reconciliado
 

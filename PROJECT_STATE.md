@@ -20,6 +20,11 @@ precache. A atualização em HML preservou a sessão e a fila offline no desktop
 móvel, com duas contas sintéticas removidas e zero resíduos em 24 tabelas. Seguem pendentes
 a revisão independente e a decisão de Liberação sobre glob e minimatch.
 
+O head de código `962248f19ed380ceb2c6fbd6e489a1d84391baf4` passou na
+[CI 47382224543](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47382224543/job/145213105265).
+O checkout testou o merge `a2977224dfdb5b18c2ad39ef23eaf091f40b46d8`
+com a base `f480b8d`. A certificação do head documental fica nos checks do PR.
+
 ### Evidências anteriores
 
 Validação em 30/11: 135/135 testes, lint sem erros com 11 avisos existentes e build com
