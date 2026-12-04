@@ -35,6 +35,30 @@ export function useSetup({ API, getHeaders, showToast }) {
         if (res.ok) { setCategorias([...categorias, dados]); e.target.reset(); showToast('Categoria adicionada!', 'success'); }
     };
 
+    const salvarMetaMensal = async (id, competencia, meta) => {
+        const restaurar = meta === null;
+        const resposta = await fetch(`${API}/categorias/${encodeURIComponent(id)}/meta-mensal/${competencia}`, {
+            method: restaurar ? 'DELETE' : 'PUT',
+            headers: getHeaders(),
+            body: restaurar ? undefined : JSON.stringify({ meta }),
+        }).catch(() => {
+            throw new Error('Confira a conexão e tente salvar novamente.');
+        });
+        if (!resposta.ok) {
+            const dados = await resposta.json().catch(() => null);
+            throw new Error(dados?.message || 'Não foi possível salvar a meta.');
+        }
+        const valorSalvo = restaurar ? null : (await resposta.json()).meta;
+        setCategorias(atuais => atuais.map(categoria => {
+            if (categoria.id !== id) return categoria;
+            const metasMensais = { ...categoria.metasMensais };
+            if (restaurar) delete metasMensais[competencia];
+            else metasMensais[competencia] = valorSalvo;
+            return { ...categoria, metasMensais };
+        }));
+        showToast(restaurar ? 'Meta padrão restaurada neste mês.' : 'Meta deste mês atualizada.', 'success');
+    };
+
     const addMetaRenda = async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
@@ -114,7 +138,7 @@ export function useSetup({ API, getHeaders, showToast }) {
             if (tipo === 'contas_fixas') setContasFixas(contasFixas.map(item => item.id === id ? { ...item, ...dados } : item));
             if (tipo === 'dividas') setDividas(dividas.map(item => item.id === id ? { ...item, ...dados } : item));
             if (tipo === 'cartoes') setCartoes(cartoes.map(item => item.id === id ? { ...item, ...dados } : item));
-            if (tipo === 'categorias') setCategorias(categorias.map(item => item.id === id ? { ...item, ...dados } : item));
+            if (tipo === 'categorias') setCategorias(atuais => atuais.map(item => item.id === id ? { ...item, ...dados } : item));
             if (tipo === 'rendas_fixas') setRendasFixas(rendasFixas.map(item => item.id === id ? { ...item, ...dados } : item));
             if (tipo === 'metas_renda') setMetasRenda(metasRenda.map(item => item.id === id ? { ...item, ...dados } : item));
             return true;
@@ -234,7 +258,7 @@ export function useSetup({ API, getHeaders, showToast }) {
     return {
         cartoes, setCartoes, categorias, setCategorias, metasRenda, setMetasRenda,
         contasFixas, setContasFixas, rendasFixas, setRendasFixas, dividas, setDividas,
-        addCartao, addCategoria, addMetaRenda, addContaFixa, addRendaFixa, addDivida,
+        addCartao, addCategoria, salvarMetaMensal, addMetaRenda, addContaFixa, addRendaFixa, addDivida,
         editarSetup, removerSetup, gerarMesManual, gerandoMes, exportarCSV
     };
 }

@@ -1,8 +1,15 @@
 # Estado atual — Web FinControle
 
-**Atualizado em:** 03/12/2026
+**Atualizado em:** 04/12/2026
 
 ## Objetivo atual
+
+Na branch local `codex/metas-por-competencia`, o Dashboard edita a meta apenas no mês
+atual de Fortaleza pelo Raio-X. A Garagem registra a troca pelo rastreador e mostra o KM
+da troca e a distância da peça anterior no Histórico Clínico. Os dois fluxos dependem da
+API na branch homônima. Pendentes a homologação no ambiente integrado e a publicação.
+
+### Entrega anterior de faturas
 
 Publicação Web da separação entre total lançado, contas fixas a lançar e total previsto no
 modal de faturas. A data exibida é a da cobrança em Fortaleza, enquanto o fechamento define a

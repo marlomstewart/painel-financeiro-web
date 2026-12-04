@@ -218,3 +218,23 @@
 - **Motivo:** evitar o intermediário defeituoso sem remover emojis nem mudar o texto financeiro.
 - **Consequência:** no PC o botão abre o WhatsApp Web, não o aplicativo nativo automaticamente;
   é necessária uma sessão no Web. Copiar a mensagem permanece independente do link.
+
+## D-016 — A meta do Dashboard pode variar por competência
+
+- **Data:** 04/12/2026
+- **Status:** implementada no candidato local
+- **Decisão:** o Raio-X oferece edição ou restauração no mês atual de Fortaleza. A meta mensurável
+  naquela competência usa a exceção salva na API. Nas demais, usa a meta padrão ou a exceção
+  daquela competência, quando houver. Uma exceção de R$ 0,00 mantém o cartão acessível.
+- **Consequência:** a exceção alimenta a previsão orçamentária e fica disponível no histórico
+  após a virada. A meta de combustível vinculada ao calendário continua vindo da Garagem.
+
+## D-017 — O rastreador registra o encerramento do ciclo da peça
+
+- **Data:** 04/12/2026
+- **Status:** implementada no candidato local
+- **Decisão:** abrir a troca pela peça, sugerir a leitura atual do veículo e exibir a distância
+  calculada antes de confirmar. O Histórico Clínico exibe o KM registrado e a distância do
+  ciclo anterior devolvida pela API. O indicador usa o KM da troca como início do ciclo novo.
+- **Consequência:** uma troca no KM atual inicia em zero. Uma troca registrada depois do ocorrido
+  conserva no novo ciclo a distância que o veículo já percorreu desde o KM informado.

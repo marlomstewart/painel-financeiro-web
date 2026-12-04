@@ -101,5 +101,5 @@ test('metas futuras distinguem lançado, orçamento, total previsto e reserva ad
   assert.match(moto.getByText(/Reserva adicional:/).textContent, /0,00/)
   assert.equal(screen.queryByText(/progresso do mês atual/), null)
   fireEvent.click(gas.getByText('Gasolina'))
-  assert.deepEqual(abrirDetalhesCategoria.mock.calls, [['Gasolina', 26.50, 253, 'despesa']])
+  assert.deepEqual(abrirDetalhesCategoria.mock.calls, [['Gasolina', 26.50, 253, 'despesa', 'gas']])
 })
