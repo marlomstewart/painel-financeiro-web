@@ -15,6 +15,11 @@ seguem em avaliação na cadeia dev do Workbox. Evidências e decisões pendente
 `docs/SEGURANCA_BUILD_PR1.md`. O merge `0328318` e a CI 46638934086 referem-se à base anterior
 `d6bccdb`. A evidência em aparelho físico de 18/11 também se refere aos builds daquela sessão.
 
+O candidato reconciliado passou 138 testes, lint sem erros e build/PWA com 39 entradas de
+precache. A atualização em HML preservou a sessão e a fila offline no desktop e na emulação
+móvel, com duas contas sintéticas removidas e zero resíduos em 24 tabelas. Seguem pendentes
+a revisão independente e a decisão de Liberação sobre glob e minimatch.
+
 ### Evidências anteriores
 
 Validação em 30/11: 135/135 testes, lint sem erros com 11 avisos existentes e build com

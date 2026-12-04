@@ -1,5 +1,81 @@
 # Segurança da cadeia Web — PR #1
 
+## Reconciliação e auditoria — 04/12/2026
+
+Ponto de partida `3821edd3603e6fe929c812b84553c8d0b1d63a57`, na branch
+`codex/reconciliacao-bcb`. Base atual `f480b8dace255450bcd99f0611bb1dd82fa8896b`.
+O merge `0328318b643b7ec1639b02c36b0a8d47a4514dfa` foi testado com a base anterior
+`d6bccdb`. A [CI 46638934086](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/46638934086/job/142612690567)
+comprovou `persist-credentials: false` naquele merge. O certificado do novo candidato deve
+corresponder ao checkout da [CI do PR](https://github.com/marlomstewart/painel-financeiro-web/pull/1/checks)
+sobre a nova base.
+
+### Correções no lockfile
+
+| Auditoria do npm | Antes | Depois |
+| --- | --- | --- |
+| Todos os pacotes | 6 registros, 5 moderados e 1 crítico | 4 registros moderados |
+| Sem dependências dev | 0 | 0 |
+
+A revisão tem snapshots [antes](security/web-pr1-20261204-before.json),
+[depois](security/web-pr1-20261204-after.json) e
+[sem dependências dev](security/web-pr1-20261204-runtime.json). Blobs do lockfile
+`b8b6713c12576595715e4874b4fbd2e16283b668` → `e039e2b620331fa84203d8929eac13ccfb2cc5f2`.
+
+| Pacote e caminho | Alteração e compatibilidade | Avisos |
+| --- | --- | --- |
+| `node_modules/cross-spawn`, via ESLint 10.15.0 e foreground-child 3.3.1 | 7.0.6 → 7.1.0, a menor correção na faixa `^7.0.6` de ambos os pais. Os cenários descritos afetam Windows. | [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) |
+| `node_modules/terser`, via Workbox → @rollup/plugin-terser 1.0.0, compartilhado com Vite | 5.50.0 → 5.51.3, a menor correção permitida. O plugin Rollup declara `^5.17.4`. O build inspecionado não emitiu `.map`. | [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44) |
+
+O diff de dependências muda apenas a versão, URL e integridade dessas duas entradas.
+`package.json` e a configuração do workflow ficaram intactos. `npm ci` instalou a árvore
+com as duas versões corrigidas e `npm ls` confirmou os pais.
+
+### Decisão de liberação proposta para 07/12
+
+A cadeia residual é `vite-plugin-pwa@1.3.0 → workbox-build@7.4.1 → glob@11.1.0 →
+minimatch@10.2.5`. Dois dos quatro registros são propagação para Workbox e o plugin.
+Workbox 7.4.1 declara glob `^11.0.1`. Vite PWA 2.0.0 ainda usa Workbox `^7.4.1`. O npm
+publicado mantém glob 11.1.0 como última 11.x e minimatch 10.2.6 como última 10.x. Os
+backports de glob 13.0.7 e 14.0.2 ficam fora da faixa. Glob 13.0.7 ainda requer minimatch 10.
+As duas correções de minimatch começam em 11.0.1 e 11.0.8. Uma correção compatível
+precisa entrar pela cadeia do Workbox. As cópias 11.0.9 do ESLint não têm esses achados.
+[Workbox](https://registry.npmjs.org/workbox-build/7.4.1) ·
+[Vite PWA](https://registry.npmjs.org/vite-plugin-pwa/2.0.0) ·
+[Glob](https://registry.npmjs.org/glob/11.1.0)
+
+| Aviso | Evidência no candidato | Recomendação, responsável e vencimento |
+| --- | --- | --- |
+| [glob GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) | O precache chama `globSync` com `cwd` no `dist` produzido pelo Vite, sem `AbortSignal`. O advisory trata da travessia assíncrona. A CI limita o job a 10 minutos. | Propor exceção temporária restrita a esse build, até 14/12 se aprovada. Liberação decide. Web e CI reavaliam antes se houver patch compatível ou mudança no diretório, nos links, na chamada ou no timeout. |
+| [minimatch GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | O Workbox passa o padrão versionado `**/*.{js,css,html,svg,png,ico}`; glob usa `new Minimatch`. Padrões da aplicação em execução não alimentam esse caminho. Runner Ubuntu hospedado, timeout de 10 minutos e checkout sem persistência de credencial no workflow. | Adiar aceite. Manutenção Web precisa de revisão independente de configuração, lockfile e CI no SHA final. Liberação decide em 07/12 após a evidência. Reavaliar ao sair versão compatível ou mudar padrão, lockfile ou CI. |
+| [minimatch GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) | A versão instalada está na faixa afetada por `escape()`. A chamada de precache inspecionada passa padrão fixo diretamente para glob/Minimatch e não usa essa função para texto fornecido pelo usuário. | Manter junto ao gate de minimatch. Web revisa as chamadas e a compatibilidade. Liberação decide em 07/12 após revisão independente. Antecipar se surgir uso de `escape()` com entradas variáveis ou patch compatível. |
+
+Enquanto a `main` estiver desprotegida, a revisão independente documenta o SHA inspecionado
+e não impede tecnicamente push ou merge. O proprietário informou que é o único mantenedor
+com acesso, portanto a revisão segue pendente. A configuração preserva `persist-credentials:
+false`. Nenhum aceite de risco foi registrado.
+
+### Validação do candidato reconciliado
+
+- A mescla `97eb551ca94d41889cf509be091945f775a7a847` preserva os dois imports de
+  caixa e faturas, o aviso App → Dashboard, o hotfix de combustível, BCB e a fila por conta.
+  As regressões cobrem a passagem do dia programado em Fortaleza, fechamento no mês
+  seguinte, fatura com conta gerada antecipadamente e resultado pela parte pessoal.
+- `npm ci`, 41 testes direcionados, suíte 138/138 em 26 arquivos e lint com zero erros
+  e 11 avisos existentes. Build/PWA com 39 arquivos no precache e o aviso conhecido do
+  bundle acima de 500 kB.
+- Atualização entre o build de `3821edd` e o candidato com as correções, em Chrome desktop
+  de 1366 px e móvel emulado de 390 px, com API HML `bd67f60` e Supabase HML. O build usa
+  o gateway local com API no mesmo endereço. Foi confirmada a troca de controlador, o novo
+  chunk em cache, a permanência da sessão e a igualdade integral da fila após recarga
+  offline. Dois lotes com donos distintos e um registro legado em quarentena mantiveram o
+  isolamento. O smoke cobre o shell offline, sem certificar navegação financeira offline.
+- SHA-256 do service worker `9a6d38a00304d3bb79a15ee88e38f5b9cc1f8693fd5cfc2d9b9b2723efd86366`
+  → `b18286bca2b13152f63b790f5403577f53db61324b23c2e66fde235cd0b2834b`.
+  O IndexedDB e os perfis temporários foram descartados. A limpeza das duas contas
+  sintéticas conferiu 24 tabelas e encontrou zero resíduos. Jobs e HTTP externo bloqueados.
+  O registro local do aparelho físico de 18/11 foi preservado no worktree original.
+
 ## Revisão de 30/11/2026
 
 O head local e remoto de partida era `0c683cbb0df1ff87c99535fc4bb686c995d8c600`, na branch
