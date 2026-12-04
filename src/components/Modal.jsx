@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { PlanejamentoCombustivel } from './PlanejamentoCombustivel';
+import { PrevisaoFatura } from './PrevisaoFatura';
 import {
   X, Users, Lightbulb, Undo2, CheckCircle2, RotateCcw, Pencil,
   Paperclip, Trash2, FileText, CreditCard, AlertCircle, FastForward
@@ -692,15 +693,15 @@ export function Modal({ config, onClose }) {
                   <p className="text-slate-600 dark:text-slate-400 font-bold">Nenhum gasto no crédito nesta competência.</p>
                 </div>
               ) : (
-                config.itens.map((item, i) => {
-                  const cId = config.cartaoIds[item.nome];
+                config.itens.map(item => {
+                  const cId = item.id;
                   return (
-                    <div key={i} className="bg-white dark:bg-slate-800/80 p-4 md:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm transition-colors">
+                    <div key={cId} className="bg-white dark:bg-slate-800/80 p-4 md:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm transition-colors">
                       <h4 className="font-black text-slate-800 dark:text-slate-100 text-base md:text-lg mb-4 uppercase tracking-wider flex items-center gap-2 truncate"><CreditCard className="w-4.5 h-4.5 shrink-0" strokeWidth={2} /> {item.nome}</h4>
 
                       <div className="grid grid-cols-3 gap-2 mb-5">
                         <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col items-center justify-center text-center">
-                          <span className="block text-[9px] uppercase font-bold text-slate-500 mb-1">Total Fatura</span>
+                          <span className="block text-[9px] uppercase font-bold text-slate-500 mb-1">Total da fatura</span>
                           <span className="font-black text-slate-800 dark:text-slate-200 text-xs md:text-sm truncate w-full">{Number(item.total).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                         </div>
                         <div className="bg-emerald-50 dark:bg-emerald-900/10 p-2 rounded-xl border border-emerald-100 dark:border-emerald-800/30 shadow-sm flex flex-col items-center justify-center text-center">
@@ -713,6 +714,9 @@ export function Modal({ config, onClose }) {
                         </div>
                       </div>
 
+                      <div className="mb-5">
+                        <PrevisaoFatura contasFixasALancar={item.contasFixasALancar} totalPrevisto={item.totalPrevisto} mostrarRateio />
+                      </div>
                       <div className="mb-5 bg-slate-50 dark:bg-slate-950/50 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/50 text-xs">
                         <div className="flex justify-between items-center mb-1">
                           <span className="font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider text-[10px]">Meus Gastos (Pessoais):</span>
@@ -736,11 +740,14 @@ export function Modal({ config, onClose }) {
                         )}
                       </div>
 
+                      {item.contasFixasALancar.some(conta => conta.gerada) && (
+                        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">O pagamento em lote inclui as contas pendentes que já foram geradas.</p>
+                      )}
                       <div className="flex flex-col sm:flex-row gap-3">
                         <button onClick={() => config.reverterFatura(cId)} disabled={item.pago <= 0} className={`w-full sm:flex-1 py-3.5 md:py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 border active:scale-95 ${item.pago > 0 ? 'bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-900/20 dark:hover:bg-amber-900/40 dark:text-amber-400 cursor-pointer border-amber-200 dark:border-amber-800' : 'bg-slate-50 dark:bg-slate-900/50 text-slate-400 dark:text-slate-600 cursor-not-allowed border-slate-200 dark:border-slate-800'}`}>
                           <Undo2 className="w-4 h-4" strokeWidth={2} /> Reverter
                         </button>
-                        <button onClick={() => config.pagarFatura(cId)} disabled={item.pendente <= 0} className={`w-full sm:flex-[1.5] py-3.5 md:py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 active:scale-95 ${item.pendente > 0 ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md cursor-pointer border-emerald-600' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed border-transparent dark:border-slate-700'}`}>
+                        <button onClick={() => config.pagarFatura(cId)} disabled={item.pendenteParaPagar <= 0} className={`w-full sm:flex-[1.5] py-3.5 md:py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 active:scale-95 ${item.pendenteParaPagar > 0 ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md cursor-pointer border-emerald-600' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed border-transparent dark:border-slate-700'}`}>
                           <CheckCircle2 className="w-4 h-4" strokeWidth={2} /> Pagar Fatura
                         </button>
                       </div>

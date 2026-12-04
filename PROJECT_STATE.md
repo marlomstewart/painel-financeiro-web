@@ -1,18 +1,21 @@
 # Estado atual — Web FinControle
 
-**Atualizado em:** 30/11/2026
+**Atualizado em:** 04/12/2026
 
 ## Objetivo atual
 
-PR Web #1: auditoria de 30/11 sobre `0c683cb`. A CI 44301804190 foi reconferida nos logs:
-`d60cccb1ff5e92d22301c103698c380117e93669` foi o merge efetivamente testado.
-A auditoria do mesmo lockfile passou de 14 registros em 18/11 para 4 moderados e 0 altos
-em 30/11, com zero sem dependências dev. O aviso de picomatch foi retirado oficialmente.
-Permanecem glob e minimatch na cadeia do Workbox, com dois pais marcados por propagação.
-O backport de glob 13.0.7 não entra na faixa `^11.0.1` do Workbox publicado.
-A cadeia ESLint mantém minimatch 11.0.9. Consulte `docs/SEGURANCA_BUILD_PR1.md`
-e `docs/security/web-pr1-20261130.json` para versões, mitigações, responsáveis e prazos
-propostos. A decisão sobre os riscos residuais cabe ao responsável pela liberação.
+O PR Web #1 reconcilia AUD-007/BCB e o aviso de caixa não reconciliado com a `main`
+`f480b8dace255450bcd99f0611bb1dd82fa8896b`. A base inclui a separação do total lançado,
+das contas fixas a lançar e do total previsto por cartão. A data programada segue Fortaleza,
+o fechamento define a competência e a fração pessoal entra uma vez no Resultado previsto.
+O alerta de combustível de `10f2b61` e a fila offline por conta fazem parte da composição.
+
+A revisão de 04/12 corrige os avisos de cross-spawn e terser no lockfile. Glob e minimatch
+seguem em avaliação na cadeia dev do Workbox. Evidências e decisões pendentes constam em
+`docs/SEGURANCA_BUILD_PR1.md`. O merge `0328318` e a CI 46638934086 referem-se à base anterior
+`d6bccdb`. A evidência em aparelho físico de 18/11 também se refere aos builds daquela sessão.
+
+### Evidências anteriores
 
 Validação em 30/11: 135/135 testes, lint sem erros com 11 avisos existentes e build com
 39 entradas de precache. Os 37 arquivos gerados, incluindo o SW, conferem com o baseline

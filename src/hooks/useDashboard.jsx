@@ -3,6 +3,8 @@ import { ehPagamentoCredito, resolverCartao } from '../utils/cartaoUtils';
 import { obterDesdeISO } from '../utils/janelaTransacoes';
 import { calcularFluxoProjetado, resolverMesEfetivo } from '../utils/fluxoProjetado';
 import { movimentosCaixa, temRecebimentosSemData } from '../utils/movimentosCaixa';
+import { hojeEmFortaleza, mapearContasFixasCartao } from '../utils/contasFixasCartao';
+import { PrevisaoFatura } from '../components/PrevisaoFatura';
 
 const formatarMoeda = (valor) => valor === null ? 'Não reconciliado' : Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const nomesMeses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -177,10 +179,13 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
     const [mostrarFiltrosAvancados, setMostrarFiltrosAvancados] = useState(false);
     const [filtrosAvancados, setFiltrosAvancados] = useState({ dataInicio: '', dataFim: '', valorMin: '', valorMax: '', formaPagamento: '', categoria: '' });
     const [somarSaldoAnterior, setSomarSaldoAnterior] = useState(true);
-    const dataHoje = new Date();
-    const mesReal = dataHoje.getMonth() + 1;
-    const anoReal = dataHoje.getFullYear();
+    const hojeISO = hojeEmFortaleza();
+    const [anoReal, mesReal] = hojeISO.split('-').map(Number);
     const isMesFuturo = dataVis.ano > anoReal || (dataVis.ano === anoReal && dataVis.mes > mesReal);
+    const contasFixasCartao = useMemo(
+        () => mapearContasFixasCartao(contasFixas, cartoes, dataVis),
+        [contasFixas, cartoes, dataVis]
+    );
 
     const mesAnterior = useCallback(() => setDataVis(prev => prev.mes === 1 ? { mes: 12, ano: prev.ano - 1 } : { ...prev, mes: prev.mes - 1 }), [setDataVis]);
     const mesProximo = useCallback(() => setDataVis(prev => prev.mes === 12 ? { mes: 1, ano: prev.ano + 1 } : { ...prev, mes: prev.mes + 1 }), [setDataVis]);
@@ -262,7 +267,8 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
         if (!isDividaTerceiro(t)) {
             const valorTotalIntegral = Number(t.valorParcela);
 
-            if (ehPagamentoCredito(t.formaPagamento) && t.status === 'pendente') {
+            const contaFutura = contasFixasCartao.get(String(t.id))?.dataPrevista > hojeISO;
+            if (ehPagamentoCredito(t.formaPagamento) && t.status === 'pendente' && !contaFutura) {
                 if (t.tipo === 'reembolso') totFaturaCreditoAberto -= valorTotalIntegral;
                 else if (t.tipo !== 'renda' && t.tipo !== 'investimento') totFaturaCreditoAberto += valorTotalIntegral;
             }
@@ -350,9 +356,8 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
             const cartao = resolverCartao(formaPagamento, cartoes);
             const chave = cartao ? String(cartao.id) : formaPagamento;
             const nome = cartao?.nome || 'Cartão não identificado';
-            if (!faturasPorCartao[chave]) faturasPorCartao[chave] = { id: chave, nome, total: 0, pessoal: 0, terceiros: {}, itens: [] };
+            if (!faturasPorCartao[chave]) faturasPorCartao[chave] = { id: chave, nome, pessoal: 0, terceiros: {}, itens: [] };
             const fatura = faturasPorCartao[chave];
-            fatura.total += valorFatura;
             fatura.pessoal += valorPessoal;
             terceiros.forEach(terceiro => {
                 fatura.terceiros[terceiro.nome] = (fatura.terceiros[terceiro.nome] || 0) + terceiro.valor;
@@ -363,7 +368,7 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
         };
         const adicionarCompromisso = ({ formaPagamento, tipo, ...item }) => {
             if (ehPagamentoCredito(formaPagamento) && tipo !== 'investimento') {
-                adicionarFatura({ ...item, formaPagamento, valorFatura: item.valor, valorPessoal: item.valor });
+                adicionarFatura({ ...item, formaPagamento, valorFatura: item.valor, valorPessoal: item.valor, parcelaAGerar: true });
             } else {
                 adicionar('gastos', item);
             }
@@ -387,8 +392,10 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
                 const terceiros = obterParticipantes(t).map(participante => ({
                     nome: participante.nome || 'Terceiro', valor: sinal * (Number(participante.valorParcela) || 0)
                 }));
+                const conta = contasFixasCartao.get(String(t.id));
                 adicionarFatura({
                     id: t.id, descricao: t.descricao, origem: 'Lançamento no cartão', formaPagamento: t.formaPagamento,
+                    ...(conta && { dataPrevista: conta.dataPrevista }),
                     valorFatura, valorPessoal: valor, terceiros
                 });
             } else {
@@ -403,14 +410,18 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
             });
         });
 
-        contasFixas.forEach(conta => {
-            [competencia, competenciaAnteriorDaPrevia].forEach(competenciaNominal => {
-                const efetiva = resolverMesEfetivo(competenciaNominal.mes, competenciaNominal.ano, conta.vencimento, conta.forma_pagamento, cartoes);
-                if (!mesmaCompetencia(efetiva, competencia)) return;
-                const id = `fixa_${conta.id}_${competencia.mes}_${competencia.ano}`;
-                if (jaExiste(id)) return;
-                adicionarCompromisso({ id, descricao: conta.nome, origem: 'Conta fixa', formaPagamento: conta.forma_pagamento, tipo: 'despesa', valor: Number(conta.valorPadrao) || 0 });
+        contasFixasCartao.forEach(conta => {
+            if (jaExiste(conta.id)) return;
+            adicionarFatura({
+                ...conta, origem: 'Conta fixa', contaSemLancamento: true,
+                valorFatura: conta.valor, valorPessoal: conta.valor
             });
+        });
+
+        contasFixas.forEach(conta => {
+            const id = `fixa_${conta.id}_${competencia.mes}_${competencia.ano}`;
+            if (ehPagamentoCredito(conta.forma_pagamento) || jaExiste(id)) return;
+            adicionar('gastos', { id, descricao: conta.nome, origem: 'Conta fixa', valor: Number(conta.valorPadrao) || 0 });
         });
 
         dividas.forEach(divida => {
@@ -463,7 +474,7 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
                     .map(([nome, valor]) => ({ nome, valor }))
             }))
         };
-    }, [isMesFuturo, dataVis, transacoes, transacoesMes, rendasFixas, contasFixas, dividas, cartoes, categoriasDinamicas]);
+    }, [isMesFuturo, dataVis, transacoes, transacoesMes, rendasFixas, contasFixas, contasFixasCartao, dividas, cartoes, categoriasDinamicas]);
 
     const inicioCaixa = marcoAplicaNoMes && marcoSaldoConciliado.data >= dataInicioMesVisivel
         ? marcoSaldoConciliado.data : fimDaCompetenciaISO(mesAntRef.mes, mesAntRef.ano);
@@ -820,6 +831,7 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
         }[tipo];
 
         if (tipo === 'previa_faturas' && previaCompetenciaFutura) {
+            const hoje = hojeEmFortaleza();
             conteudo = (
                 <div className="space-y-4">
                     <p className="text-xs text-slate-500 dark:text-slate-400">A prévia mostra o total de cada fatura, mas usa somente a sua parte pessoal no Resultado previsto.</p>
@@ -827,34 +839,51 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
                         <span className="text-sm font-bold text-purple-800 dark:text-purple-200">Sua parte nas faturas abertas</span>
                         <strong className="text-purple-700 dark:text-purple-300">{formatarMoeda(previaCompetenciaFutura.faturas)}</strong>
                     </div>
-                    {previaCompetenciaFutura.faturasPorCartao.map(fatura => (
-                        <div key={fatura.id} className="border border-slate-200 dark:border-slate-700 rounded-xl p-3 space-y-3">
-                            <h4 className="font-black text-slate-800 dark:text-slate-100">💳 {fatura.nome}</h4>
-                            <div className="grid grid-cols-2 gap-2">
-                                <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5">
-                                    <p className="text-[10px] uppercase font-bold text-slate-500">Total da fatura</p>
-                                    <strong className="text-slate-800 dark:text-slate-100">{formatarMoeda(fatura.total)}</strong>
+                    {previaCompetenciaFutura.faturasPorCartao.map(fatura => {
+                        const contasFixasALancar = [];
+                        const parcelasAGerar = [];
+                        const lancamentos = [];
+                        for (const item of fatura.itens) {
+                            if (item.contaSemLancamento || item.dataPrevista > hoje) contasFixasALancar.push(item);
+                            else if (item.parcelaAGerar) parcelasAGerar.push(item);
+                            else lancamentos.push(item);
+                        }
+                        const total = lancamentos.reduce((soma, item) => soma + item.valorFatura, 0);
+                        const totalPrevisto = total + contasFixasALancar.reduce((soma, item) => soma + item.valorFatura, 0);
+                        return (
+                            <div key={fatura.id} className="border border-slate-200 dark:border-slate-700 rounded-xl p-3 space-y-3">
+                                <h4 className="font-black text-slate-800 dark:text-slate-100">💳 {fatura.nome}</h4>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5">
+                                        <p className="text-[10px] uppercase font-bold text-slate-500">Total da fatura</p>
+                                        <strong className="text-slate-800 dark:text-slate-100">{formatarMoeda(total)}</strong>
+                                    </div>
+                                    <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/50 rounded-lg p-2.5">
+                                        <p className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400">Sua parte no Resultado previsto</p>
+                                        <strong className="text-emerald-700 dark:text-emerald-300">{formatarMoeda(fatura.pessoal)}</strong>
+                                    </div>
                                 </div>
-                                <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/50 rounded-lg p-2.5">
-                                    <p className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400">Seu gasto pessoal</p>
-                                    <strong className="text-emerald-700 dark:text-emerald-300">{formatarMoeda(fatura.pessoal)}</strong>
-                                </div>
+                                <PrevisaoFatura contasFixasALancar={contasFixasALancar} totalPrevisto={totalPrevisto} />
+                                {parcelasAGerar.length > 0 && <div className="text-xs text-slate-600 dark:text-slate-300">
+                                    <p className="font-bold">Parcelas de dívida a gerar (no Resultado previsto)</p>
+                                    <ul>{parcelasAGerar.map(item => <li key={item.id}>{item.descricao}: {formatarMoeda(item.valorFatura)}</li>)}</ul>
+                                </div>}
+                                {fatura.terceiros.length > 0 && <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-lg p-2.5 space-y-1.5">
+                                    <p className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400">Gastos de terceiros</p>
+                                    {fatura.terceiros.map(terceiro => <div key={terceiro.nome} className="flex justify-between gap-3 text-sm font-semibold text-amber-800 dark:text-amber-200">
+                                        <span>{terceiro.nome}</span><span>{formatarMoeda(terceiro.valor)}</span>
+                                    </div>)}
+                                </div>}
+                                {lancamentos.length > 0 && <CardAcordeao titulo="Lançamentos da fatura" valorStr={formatarMoeda(total)} textColor="text-purple-700 dark:text-purple-300" bgColor="bg-purple-50 dark:bg-purple-900/20" borderColor="border-purple-200 dark:border-purple-800/50" itens={lancamentos.map(item => ({
+                                    id: item.id,
+                                    descricao: `${item.origem}: ${item.descricao}`,
+                                    data: `Competência ${String(dataVis.mes).padStart(2, '0')}/${dataVis.ano}`,
+                                    valorStr: formatarMoeda(Math.abs(item.valorFatura)),
+                                    isDestaque: item.valorFatura < 0
+                                }))} />}
                             </div>
-                            {fatura.terceiros.length > 0 && <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-lg p-2.5 space-y-1.5">
-                                <p className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400">Gastos de terceiros</p>
-                                {fatura.terceiros.map(terceiro => <div key={terceiro.nome} className="flex justify-between gap-3 text-sm font-semibold text-amber-800 dark:text-amber-200">
-                                    <span>{terceiro.nome}</span><span>{formatarMoeda(terceiro.valor)}</span>
-                                </div>)}
-                            </div>}
-                            <CardAcordeao titulo="Lançamentos da fatura" valorStr={formatarMoeda(fatura.total)} textColor="text-purple-700 dark:text-purple-300" bgColor="bg-purple-50 dark:bg-purple-900/20" borderColor="border-purple-200 dark:border-purple-800/50" itens={fatura.itens.map(item => ({
-                                id: item.id,
-                                descricao: `${item.origem}: ${item.descricao}`,
-                                data: `Competência ${String(dataVis.mes).padStart(2, '0')}/${dataVis.ano}`,
-                                valorStr: formatarMoeda(Math.abs(item.valorFatura)),
-                                isDestaque: item.valorFatura < 0
-                            }))} />
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             );
             modal.alert(conteudo, 'Faturas abertas');
