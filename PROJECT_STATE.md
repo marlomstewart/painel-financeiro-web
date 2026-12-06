@@ -1,13 +1,21 @@
 # Estado atual — Web FinControle
 
-**Atualizado em:** 04/12/2026
+**Atualizado em:** 05/12/2026
 
 ## Objetivo atual
 
-Na branch local `codex/metas-por-competencia`, o Dashboard edita a meta apenas no mês
-atual de Fortaleza pelo Raio-X. A Garagem registra a troca pelo rastreador e mostra o KM
-da troca e a distância da peça anterior no Histórico Clínico. Os dois fluxos dependem da
-API na branch homônima. Pendentes a homologação no ambiente integrado e a publicação.
+Metas mensais e trocas de peças estão em produção. Web `ec83c03c5560f0972939f685cd7e1f32b9ba4f43`
+está na `main` e foi confirmado no domínio público. O Dashboard edita a meta pelo Raio-X
+apenas no mês atual de Fortaleza. A Garagem registra a troca e mostra o KM e a distância
+da peça anterior no Histórico Clínico. A API `1439297` foi publicada e verificada antes da Web.
+[Deploy da Vercel](https://vercel.com/marlom-stewart-s-projects/painel-financeiro-web/56kXyHuVMECX4LnJAoqLn6iAxM9F)
+
+A CI executou o commit da Web com 113 testes aprovados e build/PWA com 39 entradas. O lint
+local teve zero erros e 12 avisos. O domínio público respondeu HTTP 200 e serviu o bundle
+`index-CSBfvhff.js`, o chunk da Garagem e o service worker atualizado. O bundle aponta para
+`https://api.fincontrole.online/api`. Os fluxos autenticados foram exercitados com dados
+fictícios na prévia local. O smoke autenticado em produção segue pendente.
+[CI Web](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47589197303/job/145891309424)
 
 ### Entrega anterior de faturas
 
