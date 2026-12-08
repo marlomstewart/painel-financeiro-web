@@ -46,8 +46,9 @@
 - **Data:** 03/09/2026
 - **Status:** aceita
 - **Contexto:** a Web precisava filtrar e somar dados históricos para apresentar caixa real.
-- **Decisão:** quando houver marco, o Dashboard consulta o saldo calculado pela API para o fim do
-  mês visível; o cálculo local permanece apenas como fallback de disponibilidade.
+- **Decisão:** o Dashboard consulta o saldo calculado pela API para o fim do mês visível, com ou
+  sem marco, conforme D-016. Cálculo local auxilia detalhes; indisponibilidade ou saldo não
+  reconciliado não podem apresentar um valor parcial como confirmado.
 - **Motivo:** concentrar a regra financeira que depende do banco e reduzir divergência entre
   dispositivos.
 - **Consequência:** alterações no cálculo de caixa devem evoluir primeiro na API e manter a Web
@@ -219,20 +220,34 @@
 - **Consequência:** no PC o botão abre o WhatsApp Web, não o aplicativo nativo automaticamente;
   é necessária uma sessão no Web. Copiar a mensagem permanece independente do link.
 
-## D-016 — A meta do Dashboard pode variar por competência
+## D-016 — Caixa histórico usa recebimentos datados e sinaliza o legado incerto
+
+- **Data:** 02/10/2026
+- **Status:** aceita
+- **Decisão:** Cobranças pede a data real ao confirmar recebimento e mantém a fatura independente.
+  Recebidos antigos sem data ficam visíveis e podem receber data conhecida sem desmarcação.
+  Cancelar é corrigir declaração incorreta, não registrar devolução. Cálculo local/detalhes usam
+  movimentos próprios, com data e valor devolvidos pela API; orçamento continua por competência.
+- **Autoridade:** consultar caixa canônico mesmo sem marco. NULL/não reconciliado ou API indisponível
+  não vira zero nem saldo parcial como confirmado. Suspender projeção dependente desse saldo;
+  manter prévia orçamentária futura independente. Novo marco cobre legado somente dali em diante.
+- **Consequência:** implantação coordenada com D-025 do PR API #1 e atualização da PWA. Sem marco,
+  resultado histórico parte de zero e não comprova saldo inicial bancário. Não estimar datas antigas.
+
+## D-017 — A meta do Dashboard pode variar por competência
 
 - **Data:** 04/12/2026
-- **Status:** implementada no candidato local
+- **Status:** publicada em `ec83c03`
 - **Decisão:** o Raio-X oferece edição ou restauração no mês atual de Fortaleza. A meta mensurável
   naquela competência usa a exceção salva na API. Nas demais, usa a meta padrão ou a exceção
   daquela competência, quando houver. Uma exceção de R$ 0,00 mantém o cartão acessível.
 - **Consequência:** a exceção alimenta a previsão orçamentária e fica disponível no histórico
   após a virada. A meta de combustível vinculada ao calendário continua vindo da Garagem.
 
-## D-017 — O rastreador registra o encerramento do ciclo da peça
+## D-018 — O rastreador registra o encerramento do ciclo da peça
 
 - **Data:** 04/12/2026
-- **Status:** implementada no candidato local
+- **Status:** publicada em `ec83c03`
 - **Decisão:** abrir a troca pela peça, sugerir a leitura atual do veículo e exibir a distância
   calculada antes de confirmar. O Histórico Clínico exibe o KM registrado e a distância do
   ciclo anterior devolvida pela API. O indicador usa o KM da troca como início do ciclo novo.
