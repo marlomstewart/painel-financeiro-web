@@ -1,5 +1,70 @@
 # Segurança da cadeia Web — PR #1
 
+## Reconciliação e auditoria — 07/12/2026
+
+A composição de 04/12 usava o head `21ad731`, a base `f480b8d` e o merge testado
+`ca9188df1b28908d1ba1f00c3a42675d4c0e8456`. A `main` e o domínio de produção servem
+`ec83c03c5560f0972939f685cd7e1f32b9ba4f43`. A mescla local `9af3eb7` inclui a edição
+mensal da meta, a troca de peças na Garagem e os fluxos de faturas, caixa e fila do PR.
+[CI anterior](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47384598722/job/145221474016) ·
+[Deploy ativo](https://vercel.com/marlom-stewart-s-projects/painel-financeiro-web/56kXyHuVMECX4LnJAoqLn6iAxM9F)
+
+### Lockfile e auditoria do candidato
+
+O npm retornou cinco registros antes da correção, quatro moderados e um alto. Após os
+patches, retornou quatro moderados. A auditoria sem dependências de desenvolvimento
+retornou zero. Dois registros residuais são propagação para `workbox-build` e
+`vite-plugin-pwa`. O blob final do lockfile é `3ce74807aa16b4f1ddd06dc234439ebcad85f2b8`.
+[Antes](security/web-pr1-20261207-before.json) · [Depois](security/web-pr1-20261207-after.json) ·
+[Runtime](security/web-pr1-20261207-runtime.json)
+
+- `cross-spawn` passou de 7.1.0 para 7.1.1 na faixa `^7.0.6` de ESLint e foreground-child.
+  Mantém as correções anteriores e elimina a nova ocorrência alta no Windows.
+  [GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f)
+- As duas cópias de `minimatch` do ESLint e de `@eslint/config-array` passaram de 11.0.9
+  para 11.0.10 na faixa `^11.0.5`. Assim o novo aviso não aparece no snapshot final.
+  [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)
+- `terser` continua em 5.51.3, sem recorrência do aviso. A versão é compartilhada pelo
+  Vite e pelo plugin Rollup na cadeia do Workbox. `package.json` e o workflow foram preservados.
+  [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44)
+
+### Avisos residuais e decisão de Liberação
+
+Workbox Build 7.4.1 ainda declara `glob ^11.0.1` e o Vite PWA 2.0.0 publicado mantém
+`workbox-build ^7.4.1`. A última 11.x de glob, 11.1.0, exige `minimatch ^10.1.1`.
+A última 10.x, 10.2.6, segue na faixa dos dois avisos. Glob 14.0.6 corrige o aviso
+de exclusão por caminho e declara `minimatch ^11.0.5`, mas fica fora da faixa do Workbox.
+Uma atualização futura deve confirmar também minimatch 11.0.10 ou posterior no lockfile.
+[Workbox](https://registry.npmjs.org/workbox-build/7.4.1) ·
+[Vite PWA](https://registry.npmjs.org/vite-plugin-pwa/2.0.0) ·
+[Glob 14.0.6](https://registry.npmjs.org/glob/14.0.6)
+
+| Aviso | Exposição verificada | Recomendação |
+| --- | --- | --- |
+| [glob GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) | O precache usa `globSync` sem `AbortSignal`, com `cwd` em `dist` controlado. O job tem timeout externo de 10 minutos. | Exceção temporária restrita ao build até 14/12, se Liberação aprovar. Web e CI reavaliam ao mudar chamada, diretório ou timeout, ou surgir correção compatível. |
+| [glob GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) | O defeito exige caminho-base com chaves e exclusão absoluta. A configuração usa saída `dist` sem chaves e exclusão relativa padrão. O build não continha links no diretório de saída. | Propor exceção separada para este build até 14/12, se Liberação aprovar. Web e CI mantêm o caminho controlado, conferem as exclusões e reavaliam se o diretório, os padrões ou a faixa publicada mudarem. |
+| [minimatch GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | Padrão versionado de precache e runner hospedado com timeout e checkout sem persistência de credencial. O pacote afetado ainda participa do matching. | Adiar aceite até revisão independente no SHA final. Manutenção Web revisa padrões, lockfile e workflow. Liberação decide. Reavaliar se mudarem as entradas ou houver correção compatível. |
+| [minimatch GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) | A versão 10.2.5 está na faixa afetada. A configuração inspecionada usa padrões estáticos, sem compor `escape()` a partir de texto do usuário. | Manter a decisão pendente até revisão independente no SHA final. Web reavalia a composição com o Workbox e se surgirem entradas variáveis. Liberação decide. |
+
+Vincular eventual revisão de um mantenedor distinto do autor ao SHA completo do head.
+Nenhum aceite de risco foi registrado.
+
+### Validação
+
+`npm ci`, 140 testes em 26 arquivos, lint com zero erros e 11 avisos e build/PWA com
+39 entradas. Smoke em Chrome a 1366 px e móvel emulado a 390 px, em duas atualizações
+separadas. A partir da Web produtiva `ec83c03` e do PR anterior `21ad731`, o candidato
+assumiu o service worker, carregou o chunk novo e preservou o token e a fila integral
+após recarga offline. As duas contas e o item em quarentena permaneceram isolados em cada
+perfil. A limpeza removeu quatro contas sintéticas ao todo, com zero resíduos em 24
+tabelas por execução. O teste usou API HML `bd67f60` e cobre a continuidade da PWA.
+O PR da API ainda não inclui `1439297`, que contém as rotas produtivas de metas e Garagem.
+
+O SHA-256 do service worker HML passou de
+`d8ccc87b5d8232a07ac795357305fd51605fb788006fc93c22b44a1cf847f182` (base produtiva)
+ou `b18286bca2b13152f63b790f5403577f53db61324b23c2e66fde235cd0b2834b` (PR anterior)
+para `29b82f82ab7dea9b5b3d266705add897e2cf3747f683b8451ebd397784b6b343`.
+
 ## Reconciliação e auditoria — 04/12/2026
 
 Ponto de partida `3821edd3603e6fe929c812b84553c8d0b1d63a57`, na branch

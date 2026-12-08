@@ -231,7 +231,7 @@
 - **Autoridade:** consultar caixa canônico mesmo sem marco. NULL/não reconciliado ou API indisponível
   não vira zero nem saldo parcial como confirmado. Suspender projeção dependente desse saldo;
   manter prévia orçamentária futura independente. Novo marco cobre legado somente dali em diante.
-- **Consequência:** implantação coordenada com D-025 da API e atualização da PWA. Sem marco,
+- **Consequência:** implantação coordenada com D-025 do PR API #1 e atualização da PWA. Sem marco,
   resultado histórico parte de zero e não comprova saldo inicial bancário. Não estimar datas antigas.
 
 ## D-017 — A meta do Dashboard pode variar por competência

@@ -15,10 +15,20 @@ Resultado previsto. Inclui também o alerta de combustível e a fila offline por
 Os IDs de decisão da meta e da Garagem passam a D-017 e D-018 nesta branch para manter
 D-016 do caixa histórico.
 
-A revisão de 04/12 corrige os avisos de cross-spawn e terser no lockfile. Glob e minimatch
-seguem em avaliação na cadeia dev do Workbox. Evidências e decisões pendentes constam em
-`docs/SEGURANCA_BUILD_PR1.md`. O merge `0328318` e a CI 46638934086 referem-se à base anterior
-`d6bccdb`. A evidência em aparelho físico de 18/11 também se refere aos builds daquela sessão.
+A revisão de 07/12 mantém terser corrigido e corrige avisos novos em cross-spawn e nas cópias
+de minimatch usadas pelo ESLint. Restam quatro registros moderados da cadeia dev do Workbox.
+Todas as correções, os avisos residuais e a recomendação por aviso constam no relatório.
+[Auditoria e critérios de liberação](docs/SEGURANCA_BUILD_PR1.md)
+
+O candidato passou 140 testes, lint com zero erros e 11 avisos, e build/PWA com 39 entradas.
+Em HML, a atualização a partir de `ec83c03` e de `21ad731` preservou a sessão, a fila e a
+quarentena em desktop e móvel emulado. A limpeza das quatro contas sintéticas verificou 24
+tabelas por execução, com zero resíduos. O smoke cobre o shell offline. A evidência do
+aparelho físico de 18/11 continua vinculada aos builds testados naquela sessão.
+
+A revisão independente e o aceite de risco continuam pendentes. Para a futura liberação
+conjunta, o head atual do PR API #1, `bd67f60`, ainda precisa incorporar as rotas produtivas
+de metas e Garagem de `1439297`. Nenhum deploy de produção foi acionado nesta revisão.
 
 A CI de 04/12 passou 138 testes no merge `ca9188df1b28908d1ba1f00c3a42675d4c0e8456`,
 head `21ad731` e base `f480b8d`. O smoke HML daquele build preservou sessão e fila
