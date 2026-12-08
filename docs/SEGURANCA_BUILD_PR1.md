@@ -51,6 +51,14 @@ Nenhum aceite de risco foi registrado.
 
 ### Validação
 
+O head de código `c8d00b27d373ca8aed4dcbe67cdef3a014ea0f71` passou na
+[CI 47951078801](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47951078801/job/147089025494).
+O checkout confirmou o merge `7203b06ec4b2ce78e9e79d1376f352acc852bd14` com a base
+`ec83c03`. O log registrou 140 testes, 39 entradas, `persist-credentials: false` e
+diretório fixo do runner sem chaves. A árvore do merge é igual à do head correspondente.
+O [head documental atual](https://github.com/marlomstewart/painel-financeiro-web/pull/1/checks)
+tem seus próprios checks.
+
 `npm ci`, 140 testes em 26 arquivos, lint com zero erros e 11 avisos e build/PWA com
 39 entradas. Smoke em Chrome a 1366 px e móvel emulado a 390 px, em duas atualizações
 separadas. A partir da Web produtiva `ec83c03` e do PR anterior `21ad731`, o candidato

@@ -26,6 +26,10 @@ quarentena em desktop e móvel emulado. A limpeza das quatro contas sintéticas 
 tabelas por execução, com zero resíduos. O smoke cobre o shell offline. A evidência do
 aparelho físico de 18/11 continua vinculada aos builds testados naquela sessão.
 
+O checkout da CI do head de código `c8d00b2` confirmou o merge
+`7203b06ec4b2ce78e9e79d1376f352acc852bd14` sobre `ec83c03`. Passaram os 140 testes
+e o build/PWA. [CI do código reconciliado](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47951078801/job/147089025494)
+
 A revisão independente e o aceite de risco continuam pendentes. Para a futura liberação
 conjunta, o head atual do PR API #1, `bd67f60`, ainda precisa incorporar as rotas produtivas
 de metas e Garagem de `1439297`. Nenhum deploy de produção foi acionado nesta revisão.
