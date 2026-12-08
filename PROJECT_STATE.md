@@ -1,29 +1,29 @@
 # Estado atual — Web FinControle
 
-**Atualizado em:** 04/12/2026
+**Atualizado em:** 07/12/2026
 
 ## Objetivo atual
 
 O PR Web #1 reconcilia AUD-007/BCB e o aviso de caixa não reconciliado com a `main`
-`f480b8dace255450bcd99f0611bb1dd82fa8896b`. A base inclui a separação do total lançado,
-das contas fixas a lançar e do total previsto por cartão. A data programada segue Fortaleza,
-o fechamento define a competência e a fração pessoal entra uma vez no Resultado previsto.
-O alerta de combustível de `10f2b61` e a fila offline por conta fazem parte da composição.
+`ec83c03c5560f0972939f685cd7e1f32b9ba4f43`, confirmada no domínio público. A base
+inclui a edição da meta do mês no Raio-X e o registro de troca de peças na Garagem.
+[Deploy ativo em 07/12](https://vercel.com/marlom-stewart-s-projects/painel-financeiro-web/56kXyHuVMECX4LnJAoqLn6iAxM9F)
+
+A composição mantém a separação da fatura e das contas fixas a lançar. A data programada
+segue Fortaleza, o fechamento define a competência e a fração pessoal entra uma vez no
+Resultado previsto. Inclui também o alerta de combustível e a fila offline por conta.
+Os IDs de decisão da meta e da Garagem passam a D-017 e D-018 nesta branch para manter
+D-016 do caixa histórico.
 
 A revisão de 04/12 corrige os avisos de cross-spawn e terser no lockfile. Glob e minimatch
 seguem em avaliação na cadeia dev do Workbox. Evidências e decisões pendentes constam em
 `docs/SEGURANCA_BUILD_PR1.md`. O merge `0328318` e a CI 46638934086 referem-se à base anterior
 `d6bccdb`. A evidência em aparelho físico de 18/11 também se refere aos builds daquela sessão.
 
-O candidato reconciliado passou 138 testes, lint sem erros e build/PWA com 39 entradas de
-precache. A atualização em HML preservou a sessão e a fila offline no desktop e na emulação
-móvel, com duas contas sintéticas removidas e zero resíduos em 24 tabelas. Seguem pendentes
-a revisão independente e a decisão de Liberação sobre glob e minimatch.
-
-O head de código `962248f19ed380ceb2c6fbd6e489a1d84391baf4` passou na
-[CI 47382224543](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47382224543/job/145213105265).
-O checkout testou o merge `a2977224dfdb5b18c2ad39ef23eaf091f40b46d8`
-com a base `f480b8d`. A certificação do head documental fica nos checks do PR.
+A CI de 04/12 passou 138 testes no merge `ca9188df1b28908d1ba1f00c3a42675d4c0e8456`,
+head `21ad731` e base `f480b8d`. O smoke HML daquele build preservou sessão e fila
+no desktop e no móvel emulado. O relatório de segurança registra a evidência por candidato.
+[CI da composição de 04/12](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47384598722/job/145221474016)
 
 ### Evidências anteriores
 

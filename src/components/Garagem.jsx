@@ -54,11 +54,11 @@ const formatarQuilometragemCampo = (valor) => {
  */
 const ModalInterno = ({ titulo, children, onFechar }) => (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 transition-colors duration-300 animate-fade-in bg-black/60 backdrop-blur-sm" onClick={onFechar}>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-sm md:max-w-md border border-slate-200 dark:border-slate-800 transition-colors duration-300 animate-scale-in relative overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-label={titulo} className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-sm md:max-w-md border border-slate-200 dark:border-slate-800 transition-colors duration-300 animate-scale-in relative overflow-hidden" onClick={e => e.stopPropagation()}>
             {/* Cabeçalho do Modal Mobile-First */}
             <div className="flex justify-between items-center p-5 border-b border-slate-100 dark:border-slate-800/50 bg-slate-50 dark:bg-slate-900/50">
                 <h3 className="text-base font-black text-slate-800 dark:text-slate-100 tracking-tight">{titulo}</h3>
-                <button type="button" onClick={onFechar} className="p-1.5 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer">
+                <button type="button" aria-label="Fechar" onClick={onFechar} className="p-1.5 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer">
                     <X className="w-5 h-5" strokeWidth={2.5} />
                 </button>
             </div>
@@ -98,6 +98,7 @@ export function Garagem({ getHeaders, setTelaAtiva, transacoes, setTransacoes, c
     // Estados de Controle de Modais
     const [modalVeiculo, setModalVeiculo] = useState(null);
     const [modalItem, setModalItem] = useState(null);
+    const [modalTroca, setModalTroca] = useState(null);
     const [modalManutencao, setModalManutencao] = useState(null);
     const [modalAbastecimento, setModalAbastecimento] = useState(false);
     const [rascunhoAbastecimento, setRascunhoAbastecimento] = useState({ odometro: '', litros: '', precoLitro: '', modo: 'criar', transacaoId: '', campoBase: '' });
@@ -124,7 +125,6 @@ export function Garagem({ getHeaders, setTelaAtiva, transacoes, setTransacoes, c
 
     useEffect(() => {
         if (!garagem || veiculos.length === 0) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect -- busca inicial de dados (fetch on mount), padrão sancionado pelo React
             carregarVeiculos();
         } else {
             setCarregando(false);
@@ -210,10 +210,44 @@ export function Garagem({ getHeaders, setTelaAtiva, transacoes, setTransacoes, c
                 const res = await fetch(`${API}/garagem/veiculos/${veiculoSelecionado.id}/itens`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(body) });
                 if (res.ok) { setItens(prev => [...prev, body]); setModalItem(null); }
             } else {
+                if (body.km_ultima_troca === Number(modalItem.km_ultima_troca)) delete body.km_ultima_troca;
                 const res = await fetch(`${API}/garagem/itens/${modalItem.id}`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify(body) });
-                if (res.ok) { setItens(prev => prev.map(i => i.id === modalItem.id ? { ...modalItem, ...body } : i)); setModalItem(null); }
+                if (res.ok) { setItens(prev => prev.map(i => i.id === modalItem.id ? { ...i, ...body } : i)); setModalItem(null); }
             }
         } finally { setIsSubmitting(false); }
+    };
+
+    const registrarTroca = async (evento) => {
+        evento.preventDefault();
+        const { item, km } = modalTroca;
+        const kmTroca = numeroQuilometragem(km);
+        const kmAnterior = Number(item.km_ultima_troca);
+        if (!Number.isFinite(kmTroca) || kmTroca <= kmAnterior) {
+            setModalTroca(atual => ({ ...atual, erro: 'Informe um KM de troca maior que o início do ciclo.' }));
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            const resposta = await fetch(`${API}/garagem/itens/${encodeURIComponent(item.id)}/trocas`, {
+                method: 'POST', headers: getHeaders(), body: JSON.stringify({ kmTroca, kmAnterior })
+            });
+            const dados = await resposta.json();
+            if (!resposta.ok) {
+                if (resposta.status === 409) await carregarDashboard(veiculoSelecionado);
+                throw new Error(dados.message || 'Não foi possível registrar a troca.');
+            }
+            setItens(atuais => atuais.map(i => i.id === item.id ? { ...i, km_ultima_troca: dados.manutencao.km_registro } : i));
+            setManutencoes(atuais => [dados.manutencao, ...atuais].sort((a, b) =>
+                (b.data_registro || '').localeCompare(a.data_registro || '') || Number(b.km_registro) - Number(a.km_registro)));
+            const veiculoId = dados.manutencao.veiculo_id;
+            setVeiculoSelecionado(atual => atual?.id === veiculoId ? { ...atual, km_atual: Math.max(Number(atual.km_atual), dados.kmAtual) } : atual);
+            setVeiculos(atuais => atuais.map(v => v.id === veiculoId ? { ...v, km_atual: Math.max(Number(v.km_atual), dados.kmAtual) } : v));
+            setModalTroca(null);
+        } catch (erro) {
+            setModalTroca(atual => ({ ...atual, erro: erro.message || 'Não foi possível registrar a troca.' }));
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const solicitarExclusaoItem = (id) => {
@@ -539,13 +573,38 @@ export function Garagem({ getHeaders, setTelaAtiva, transacoes, setTransacoes, c
             )}
 
             {/* MODAL: REGISTRO HISTÓRICO MANUAL */}
+            {modalTroca && (
+                <ModalInterno titulo={`Registrar troca: ${modalTroca.item.nome}`} onFechar={() => !isSubmitting && setModalTroca(null)}>
+                    <form onSubmit={registrarTroca} className="space-y-4">
+                        <p className="text-sm text-slate-600 dark:text-slate-300">
+                            O ciclo anterior começou aos {Number(modalTroca.item.km_ultima_troca).toLocaleString('pt-BR')} km.
+                            A troca entra no Histórico Clínico e inicia um novo ciclo.
+                        </p>
+                        <div>
+                            <label htmlFor="km-da-troca" className={labelCls}>Odômetro no momento da troca (km)</label>
+                            <input id="km-da-troca" type="text" inputMode="decimal" required value={modalTroca.km}
+                                onChange={e => setModalTroca(atual => ({ ...atual, km: formatarQuilometragemCampo(e.target.value), erro: '' }))}
+                                className={inputCls} disabled={isSubmitting} />
+                        </div>
+                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            Distância do ciclo anterior: {Math.max(0, numeroQuilometragem(modalTroca.km) - Number(modalTroca.item.km_ultima_troca)).toLocaleString('pt-BR')} km
+                        </p>
+                        {modalTroca.erro && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{modalTroca.erro}</p>}
+                        <div className="flex gap-2">
+                            <button type="button" disabled={isSubmitting} onClick={() => setModalTroca(null)} className={btnCancelar}>Cancelar</button>
+                            <button type="submit" disabled={isSubmitting} className={btnSalvar}>Confirmar troca</button>
+                        </div>
+                    </form>
+                </ModalInterno>
+            )}
+
             {modalManutencao && (
                 <ModalInterno titulo={modalManutencao === 'novo' ? 'Registrar Intervenção' : 'Editar Registro'} onFechar={() => !isSubmitting && setModalManutencao(null)}>
                     <form onSubmit={salvarManutencao} className="space-y-5">
                         <div><label className={labelCls}>Resumo do Serviço</label><input name="descricao" defaultValue={modalManutencao !== 'novo' ? modalManutencao.descricao : ''} placeholder="Ex: Aperto da corrente, Troca de fusível..." required className={inputCls} /></div>
                         <div className="grid grid-cols-2 gap-4">
                             <div><label className={labelCls}>Data</label><input name="data_registro" type="date" defaultValue={modalManutencao !== 'novo' ? modalManutencao.data_registro?.split('T')[0] : new Date().toISOString().split('T')[0]} required className={inputCls} /></div>
-                            <div><label className={labelCls}>KM na Época (Opcional)</label><input name="km_registro" type="number" defaultValue={modalManutencao !== 'novo' ? modalManutencao.km_registro : ''} placeholder={kmAtual} className={inputCls} /></div>
+                            <div><label className={labelCls}>KM na Época (Opcional)</label><input name="km_registro" type="number" step="any" defaultValue={modalManutencao !== 'novo' ? modalManutencao.km_registro : ''} placeholder={kmAtual} readOnly={modalManutencao.km_ciclo != null} className={inputCls} /></div>
                         </div>
                         <div>
                             <label className={labelCls}>Diagnóstico / Observações</label>
@@ -677,6 +736,11 @@ export function Garagem({ getHeaders, setTelaAtiva, transacoes, setTransacoes, c
                                                 <span>Trocou em: <strong className="text-slate-700 dark:text-slate-300">{Number(item.km_ultima_troca).toLocaleString('pt-BR')} km</strong></span>
                                                 <span>Vida Útil: <strong className="text-slate-700 dark:text-slate-300">{intervalo.toLocaleString('pt-BR')} km</strong></span>
                                             </div>
+                                            <button type="button" aria-label={`Registrar troca de ${item.nome}`}
+                                                onClick={() => setModalTroca({ item, km: kmAtual.toLocaleString('pt-BR'), erro: '' })}
+                                                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950 focus-visible:outline-2">
+                                                <Wrench className="h-3.5 w-3.5" aria-hidden="true" /> Registrar troca
+                                            </button>
                                         </div>
                                     );
                                 })}
@@ -718,6 +782,12 @@ export function Garagem({ getHeaders, setTelaAtiva, transacoes, setTransacoes, c
                                                         {m.data_registro && <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded shadow-sm uppercase tracking-wider">{formatarData(m.data_registro)}</span>}
                                                         {m.km_registro && <span className="text-[9px] font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded shadow-sm uppercase tracking-wider">{Number(m.km_registro).toLocaleString('pt-BR')} km</span>}
                                                     </div>
+                                                    {m.km_ciclo != null && (
+                                                        <p className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                                            {Number(m.km_ciclo).toLocaleString('pt-BR')} km rodados no ciclo anterior
+                                                            <span className="ml-1 font-normal">· Início aos {(Number(m.km_registro) - Number(m.km_ciclo)).toLocaleString('pt-BR')} km</span>
+                                                        </p>
+                                                    )}
                                                 </div>
                                                 {/* Mini menu de contexto (Hover) */}
                                                 <div className="flex gap-1 shrink-0 bg-white dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">

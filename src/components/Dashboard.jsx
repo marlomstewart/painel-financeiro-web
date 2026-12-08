@@ -51,7 +51,7 @@ export function Dashboard({
     const showGarageAlerts = temGaragem && alertasGaragem.length > 0;
 
     // Um planejamento zerado continua acessível para revisão e reativação.
-    const categoriasEstrategicas = categorias.filter(c => Number(c.meta) > 0 || c.planejamentoCombustivel);
+    const categoriasEstrategicas = categorias.filter(c => Number(c.meta) > 0 || c.planejamentoCombustivel || c.metaMensal !== undefined);
 
     return (
         <>
@@ -203,25 +203,26 @@ export function Dashboard({
                             }
 
                             return (
-                                <div key={c.id} onClick={() => abrirDetalhesCategoria(c.nome, gasto, c.meta, c.tipo)} className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 rounded-xl cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5 active:scale-[0.98]">
-                                    <div className="flex justify-between items-end mb-2">
-                                        <p className="font-bold text-sm text-slate-700 dark:text-slate-300 truncate pr-2">{c.nome}</p>
+                                <button key={c.id} type="button" onClick={() => abrirDetalhesCategoria(c.nome, gasto, c.meta, c.tipo, c.id)} className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 rounded-xl text-left cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-blue-500">
+                                    <span className="flex justify-between items-end mb-2">
+                                        <span className="font-bold text-sm text-slate-700 dark:text-slate-300 truncate pr-2">{c.nome}</span>
                                         <span className="text-[10px] font-bold text-slate-500 bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 rounded shadow-sm shrink-0">{Math.round(pct)}%</span>
-                                    </div>
-                                    <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 mb-2 overflow-hidden shadow-inner">
-                                        <div className={`${corBarra} h-2 rounded-full transition-all duration-500`} style={{ width: `${pct}%` }}></div>
-                                    </div>
-                                    <div className="flex justify-between text-xs">
+                                    </span>
+                                    <span className="block w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 mb-2 overflow-hidden shadow-inner">
+                                        <span className={`block ${corBarra} h-2 rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
+                                    </span>
+                                    <span className="flex justify-between text-xs">
                                         <span className="font-semibold text-slate-800 dark:text-slate-200">{isMesFuturo && <span className="block text-[10px] font-normal text-slate-500 dark:text-slate-400">Já lançado (sua parte)</span>}{formatarMoeda(gasto)}</span>
                                         <span className="text-slate-400 text-right">{isMesFuturo && <span className="block text-[10px]">Orçamento</span>}{formatarMoeda(c.meta)}</span>
-                                    </div>
+                                    </span>
+                                    {c.metaMensal !== undefined && <span className="mt-2 block text-xs font-semibold text-blue-700 dark:text-blue-300">Meta ajustada neste mês</span>}
                                     {isMesFuturo && (
-                                        <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-                                            <p>Total previsto: <strong className="text-slate-800 dark:text-slate-200">{formatarMoeda(Math.max(Number(c.meta), gasto))}</strong></p>
-                                            <p>Reserva adicional: <strong className="text-orange-600 dark:text-orange-400">{formatarMoeda(Math.max(0, Number(c.meta) - gasto))}</strong></p>
-                                        </div>
+                                        <span className="mt-3 block space-y-1 text-xs text-slate-500 dark:text-slate-400">
+                                            <span className="block">Total previsto: <strong className="text-slate-800 dark:text-slate-200">{formatarMoeda(Math.max(Number(c.meta), gasto))}</strong></span>
+                                            <span className="block">Reserva adicional: <strong className="text-orange-600 dark:text-orange-400">{formatarMoeda(Math.max(0, Number(c.meta) - gasto))}</strong></span>
+                                        </span>
                                     )}
-                                </div>
+                                </button>
                             );
                         })}
                     </div>

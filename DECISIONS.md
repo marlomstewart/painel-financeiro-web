@@ -233,3 +233,23 @@
   manter prévia orçamentária futura independente. Novo marco cobre legado somente dali em diante.
 - **Consequência:** implantação coordenada com D-025 da API e atualização da PWA. Sem marco,
   resultado histórico parte de zero e não comprova saldo inicial bancário. Não estimar datas antigas.
+
+## D-017 — A meta do Dashboard pode variar por competência
+
+- **Data:** 04/12/2026
+- **Status:** publicada em `ec83c03`
+- **Decisão:** o Raio-X oferece edição ou restauração no mês atual de Fortaleza. A meta mensurável
+  naquela competência usa a exceção salva na API. Nas demais, usa a meta padrão ou a exceção
+  daquela competência, quando houver. Uma exceção de R$ 0,00 mantém o cartão acessível.
+- **Consequência:** a exceção alimenta a previsão orçamentária e fica disponível no histórico
+  após a virada. A meta de combustível vinculada ao calendário continua vindo da Garagem.
+
+## D-018 — O rastreador registra o encerramento do ciclo da peça
+
+- **Data:** 04/12/2026
+- **Status:** publicada em `ec83c03`
+- **Decisão:** abrir a troca pela peça, sugerir a leitura atual do veículo e exibir a distância
+  calculada antes de confirmar. O Histórico Clínico exibe o KM registrado e a distância do
+  ciclo anterior devolvida pela API. O indicador usa o KM da troca como início do ciclo novo.
+- **Consequência:** uma troca no KM atual inicia em zero. Uma troca registrada depois do ocorrido
+  conserva no novo ciclo a distância que o veículo já percorreu desde o KM informado.

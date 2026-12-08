@@ -5,6 +5,7 @@ import { calcularFluxoProjetado, resolverMesEfetivo } from '../utils/fluxoProjet
 import { movimentosCaixa, temRecebimentosSemData } from '../utils/movimentosCaixa';
 import { hojeEmFortaleza, mapearContasFixasCartao } from '../utils/contasFixasCartao';
 import { PrevisaoFatura } from '../components/PrevisaoFatura';
+import { EditarMetaMensal } from '../components/EditarMetaMensal';
 
 const formatarMoeda = (valor) => valor === null ? 'Não reconciliado' : Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const nomesMeses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -171,7 +172,7 @@ const CardAcordeao = ({ titulo, valorStr, textColor, bgColor, borderColor, itens
 /**
  * @file src/hooks/useDashboard.jsx
  */
-export function useDashboard({ transacoes, setTransacoes, transacoesMes, categorias, dataVis, setDataVis, modal, API, getHeaders, temGaragem = false, garagem, cartoes = [], showToast, rendasFixas = [], contasFixas = [], dividas = [], saldoConciliado = null, saldoCaixaCanonico = null }) {
+export function useDashboard({ transacoes, setTransacoes, transacoesMes, categorias, dataVis, setDataVis, modal, API, getHeaders, temGaragem = false, garagem, cartoes = [], showToast, rendasFixas = [], contasFixas = [], dividas = [], saldoConciliado = null, saldoCaixaCanonico = null, salvarMetaMensal }) {
 
     const [buscaTexto, setBuscaTexto] = useState('');
     const [filtroStatus, setFiltroStatus] = useState('todos');
@@ -322,12 +323,17 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
         }
     });
 
-    const competenciaPlano = `${dataVis.ano}-${String(dataVis.mes).padStart(2, '0')}`;
-    const planoCombustivel = temGaragem && garagem?.planoMes?.competencia === competenciaPlano ? garagem.planoMes : null;
+    const competenciaVisivel = inicioDaCompetenciaISO(dataVis.mes, dataVis.ano).slice(0, 7);
+    const planoCombustivel = temGaragem && garagem?.planoMes?.competencia === competenciaVisivel ? garagem.planoMes : null;
     const categoriasDinamicas = useMemo(() => {
-        return categorias.map(c => c.id === planoCombustivel?.config.categoriaId
-            ? { ...c, meta: planoCombustivel.resumo.planejadoCentavos / 100, planejamentoCombustivel: true } : c);
-    }, [categorias, planoCombustivel]);
+        return categorias.map(c => {
+            if (c.id === planoCombustivel?.config.categoriaId) {
+                return { ...c, meta: planoCombustivel.resumo.planejadoCentavos / 100, planejamentoCombustivel: true };
+            }
+            const metaMensal = c.metasMensais?.[competenciaVisivel];
+            return { ...c, metaPadrao: c.meta, metaMensal, meta: metaMensal ?? c.meta };
+        });
+    }, [categorias, competenciaVisivel, planoCombustivel]);
 
     let metaNaoComprometida = 0;
     categoriasDinamicas.forEach(c => {
@@ -641,7 +647,7 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
         modal.alert(<div className="space-y-3"><p className="text-sm"><b>{pendenciasPassadas.length}</b> pendência(s) antiga(s). Deseja importar para {nomesMeses[mesReal - 1]}?</p><div className="max-h-60 overflow-y-auto space-y-2 pr-2">{pendenciasPassadas.map(t => (<div key={t.id} className="border border-rose-200 bg-rose-50 p-3 rounded-lg flex justify-between"><div className="truncate"><p className="text-xs font-bold text-rose-800">{t.descricao}</p></div><span className="font-bold text-rose-700 text-sm">{formatarMoeda(t.valorParcela)}</span></div>))}</div><button type="button" onClick={() => { modal.close(); processarRolagemPendencias(); }} className="w-full mt-4 bg-rose-600 text-white font-bold py-3 rounded-lg shadow cursor-pointer">Importar</button></div>, '⚠️ Pendências');
     }, [modal, pendenciasPassadas, mesReal, processarRolagemPendencias]);
 
-    const abrirDetalhesCategoria = useCallback((nCat, vGasto, vMeta, tCat) => {
+    const abrirDetalhesCategoria = useCallback((nCat, vGasto, vMeta, tCat, categoriaId) => {
         const ts = transacoes
             .filter(t => !isDividaTerceiro(t) && t.categoria === nCat && t.mesReferencia === dataVis.mes && t.anoReferencia === dataVis.ano && getMeuValor(t) > 0)
             .sort((a, b) => String(b.dataCompra || '').localeCompare(String(a.dataCompra || '')));
@@ -655,7 +661,8 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
         let analiseIA = "Análise preditiva disponível apenas para o mês atual.";
 
         const usaPlanoCombustivel = planoCombustivel?.categoriaNome === nCat;
-        const hoje = new Date();
+        const categoria = categoriasDinamicas.find(c => c.id === categoriaId);
+        const mesAtual = competenciaVisivel === hojeISO.slice(0, 7);
         if (isMesFuturo) {
             const reserva = arredondarCentavos(Math.max(0, vMeta - vGasto));
             analiseIA = `Orçamento da competência: ${formatarMoeda(vMeta)}. Já lançado (sua parte): ${formatarMoeda(vGasto)}. Reserva adicional: ${formatarMoeda(reserva)}. Total previsto da categoria: ${formatarMoeda(Math.max(vMeta, vGasto))}. Os lançamentos já considerados em gastos/faturas não são somados novamente.`;
@@ -673,9 +680,9 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
             } else {
                 analiseIA = `✅ Planejamento em dia: você deve gastar cerca de ${formatarMoeda(previsaoFimMesCat)} com combustível neste mês. Já foram ${formatarMoeda(registrado)}; faltam aproximadamente ${formatarMoeda(restante)} nos próximos abastecimentos.`;
             }
-        } else if (dataVis.mes === hoje.getMonth() + 1 && dataVis.ano === hoje.getFullYear()) {
+        } else if (mesAtual) {
             const diasNoMes = new Date(dataVis.ano, dataVis.mes, 0).getDate();
-            const diaHoje = hoje.getDate();
+            const diaHoje = Number(hojeISO.slice(8));
             const previsaoFimMesCat = (vGasto / diaHoje) * diasNoMes;
 
             if (tCat === 'despesa' || tCat === 'Gasto' || tCat === 'gasto') {
@@ -703,6 +710,11 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
                         <p className="text-sm text-slate-500 dark:text-slate-400 font-normal mt-0.5">em {qtd} {qtd === 1 ? 'transação' : 'transações'}</p>
                     </div>
                 </div>
+                {mesAtual && categoria && !categoria.planejamentoCombustivel && salvarMetaMensal && (
+                    <EditarMetaMensal categoria={categoria} competencia={competenciaVisivel}
+                        periodo={`${nomesMeses[dataVis.mes - 1]} de ${dataVis.ano}`} salvarMetaMensal={salvarMetaMensal}
+                        onSuccess={() => modal.setConfig(config => config?.message === conteudo ? null : config)} />
+                )}
                 <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-100 dark:border-blue-800/50">
                     <p className="text-xs font-bold text-blue-800 dark:text-blue-400 uppercase mb-2 flex items-center gap-1">🤖 Previsão Inteligente</p>
                     <p className="text-sm text-blue-900 dark:text-blue-200 font-medium">{analiseIA}</p>
@@ -752,7 +764,7 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
             </div>
         );
         modal.alert(conteudo, `Raio-X: ${nCat}`);
-    }, [transacoes, dataVis, modal, temGaragem, garagem, planoCombustivel, isMesFuturo]);
+    }, [transacoes, dataVis, modal, temGaragem, garagem, planoCombustivel, isMesFuturo, categoriasDinamicas, competenciaVisivel, hojeISO, salvarMetaMensal]);
 
     // 🔥 CORREÇÃO: A função agora exige que os cartões sejam passados direto do Dashboard (cartoesExternos)
     const abrirResumoCard = useCallback((tipo, cartoesExternos = []) => {

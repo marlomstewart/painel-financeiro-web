@@ -1,8 +1,71 @@
-import { fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import assert from 'node:assert/strict'
 import { vi, test } from 'vitest'
 import { useDashboard } from './useDashboard'
+import { useSetup } from './useSetup'
 import { criarPlano } from '../testUtils/planoCombustivel'
+
+test('edita e restaura só a meta da competência atual no Raio-X, inclusive na virada em Fortaleza', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-01T02:59:59Z'))
+  const fetchMeta = vi.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ meta: 1250.50 }) })
+    .mockResolvedValueOnce({ ok: true })
+  vi.stubGlobal('fetch', fetchMeta)
+  try {
+    const modal = { alert: vi.fn(), setConfig: vi.fn() }
+    const novembro = { mes: 11, ano: 2026 }
+    const dezembro = { mes: 12, ano: 2026 }
+    const janeiro = { mes: 1, ano: 2027 }
+    const { result, rerender } = renderHook(dataVis => {
+      const props = criarProps(dataVis, [])
+      const setup = useSetup(props)
+      const dashboard = useDashboard({ ...props, modal, categorias: setup.categorias, salvarMetaMensal: setup.salvarMetaMensal })
+      return { setup, dashboard }
+    }, { initialProps: dezembro })
+    act(() => result.current.setup.setCategorias([{ id: 'sonho', nome: 'Sonho', meta: 500, tipo: 'investimento' }]))
+
+    function abrirRaioX() {
+      const categoria = result.current.dashboard.categoriasDinamicas[0]
+      result.current.dashboard.abrirDetalhesCategoria(categoria.nome, 0, categoria.meta, categoria.tipo, categoria.id)
+      return render(modal.alert.mock.lastCall[0])
+    }
+
+    let detalhe = abrirRaioX()
+    assert.equal(screen.queryByText('Editar meta deste mês'), null)
+    detalhe.unmount()
+
+    vi.setSystemTime(new Date('2026-12-01T03:00:00Z'))
+    rerender({ ...dezembro })
+    detalhe = abrirRaioX()
+    fireEvent.click(screen.getByText('Editar meta deste mês'))
+    fireEvent.change(screen.getByLabelText('Valor da meta (R$)'), { target: { value: '1.250,50' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar neste mês' }))
+    await waitFor(() => assert.equal(result.current.dashboard.categoriasDinamicas[0].meta, 1250.50))
+    assert.equal(result.current.dashboard.previstoFimMes, -1250.50)
+    assert.equal(result.current.setup.categorias[0].meta, 500)
+    assert.deepEqual(fetchMeta.mock.calls[0], [
+      'https://api.test/categorias/sonho/meta-mensal/2026-12',
+      { method: 'PUT', headers: {}, body: '{"meta":1250.5}' },
+    ])
+    detalhe.unmount()
+
+    rerender(novembro)
+    assert.equal(result.current.dashboard.categoriasDinamicas[0].meta, 500)
+    rerender(janeiro)
+    assert.equal(result.current.dashboard.previaCompetenciaFutura.reservaMetas, 500)
+    rerender(dezembro)
+    detalhe = abrirRaioX()
+    fireEvent.click(screen.getByText('Editar meta deste mês'))
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao valor padrão' }))
+    await waitFor(() => assert.equal(result.current.dashboard.categoriasDinamicas[0].meta, 500))
+    assert.equal(fetchMeta.mock.calls[1][1].method, 'DELETE')
+    detalhe.unmount()
+  } finally {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})
 
 test('planejamento zerado não volta à meta antiga e mantém acesso ao Raio-X', () => {
   const plano = criarPlano('2026-09', { config: { diasSemana: [], valorCentavos: 2300, categoriaId: 'gas', veiculoId: null } })
