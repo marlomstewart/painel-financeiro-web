@@ -674,10 +674,13 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
             .sort((a, b) => String(b.dataCompra || '').localeCompare(String(a.dataCompra || '')));
 
         const qtd = ts.length;
-        const med = qtd > 0 ? vGasto / qtd : 0;
-        
-        const maior = qtd > 0 ? ts.reduce((max, t) => getMeuValor(t) > getMeuValor(max) ? t : max, ts[0]) : null;
-        const menor = qtd > 0 ? ts.reduce((min, t) => getMeuValor(t) < getMeuValor(min) ? t : min, ts[0]) : null;
+        const despesas = ts.filter(t => t.tipo === 'despesa');
+        const qtdDespesas = despesas.length;
+        const totalDespesas = despesas.reduce((total, t) => total + getMeuValor(t), 0);
+        const maior = despesas.reduce((max, t) => getMeuValor(t) > getMeuValor(max) ? t : max, despesas[0]);
+        const menor = despesas.reduce((min, t) => getMeuValor(t) < getMeuValor(min) ? t : min, despesas[0]);
+        const semDespesas = 'Nenhuma despesa na competência';
+        const rotulosStatus = { pago: 'Pago', pendente: 'Pendente', transferido: 'Transferido' };
 
         let analiseIA = "Análise preditiva disponível apenas para o mês atual.";
 
@@ -727,8 +730,10 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
                     </div>
                     <div className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
                         <p className="text-[10px] uppercase text-slate-500 dark:text-slate-400 font-bold mb-1">Média do Seu Gasto</p>
-                        <p className="text-lg font-bold text-slate-800 dark:text-slate-200">{formatarMoeda(med)}</p>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 font-normal mt-0.5">em {qtd} {qtd === 1 ? 'transação' : 'transações'}</p>
+                        {qtdDespesas > 0 ? <>
+                            <p className="text-lg font-bold text-slate-800 dark:text-slate-200">{formatarMoeda(totalDespesas / qtdDespesas)}</p>
+                            <p className="text-sm text-slate-500 dark:text-slate-400 font-normal mt-0.5">em {qtdDespesas} {qtdDespesas === 1 ? 'despesa' : 'despesas'}</p>
+                        </> : <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{semDespesas}</p>}
                     </div>
                 </div>
                 {mesAtual && categoria && !categoria.planejamentoCombustivel && salvarMetaMensal && (
@@ -746,14 +751,14 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
                         {maior ? <>
                             <p className="text-sm font-bold text-rose-700 dark:text-rose-300">{formatarMoeda(getMeuValor(maior))}</p>
                             <p className="text-[9px] text-rose-500 dark:text-rose-400 mt-1 truncate" title={maior.descricao}>{new Date(maior.dataCompra).toLocaleDateString('pt-BR', { timeZone: 'UTC' })} - {maior.descricao}</p>
-                        </> : <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">Nenhum gasto no período.</p>}
+                        </> : <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">{semDespesas}</p>}
                     </div>
                     <div className="bg-emerald-50 dark:bg-emerald-900/20 p-3 rounded-lg border border-emerald-100 dark:border-emerald-800/50">
                         <p className="text-[10px] uppercase text-emerald-600 dark:text-emerald-400 font-bold mb-1">Menor Gasto (Seu)</p>
                         {menor ? <>
                             <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">{formatarMoeda(getMeuValor(menor))}</p>
                             <p className="text-[9px] text-emerald-500 dark:text-emerald-400 mt-1 truncate" title={menor.descricao}>{new Date(menor.dataCompra).toLocaleDateString('pt-BR', { timeZone: 'UTC' })} - {menor.descricao}</p>
-                        </> : <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Nenhum gasto no período.</p>}
+                        </> : <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">{semDespesas}</p>}
                     </div>
                 </div>
                 <div>
@@ -763,15 +768,20 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
                     </div>
                     {qtd > 0 ? (
                         <div className="max-h-48 overflow-y-auto custom-scrollbar space-y-2 pr-1">
-                            {ts.map(t => (
-                                <div key={t.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-3 py-2.5">
-                                    <div className="min-w-0">
-                                        <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200" title={t.descricao}>{t.descricao}</p>
-                                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{new Date(t.dataCompra).toLocaleDateString('pt-BR', { timeZone: 'UTC' })} · {t.status === 'pago' ? 'Pago' : 'Pendente'}</p>
+                            {ts.map(t => {
+                                const reembolso = t.tipo === 'reembolso';
+                                return (
+                                    <div key={t.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-3 py-2.5">
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200" title={t.descricao}>{t.descricao}</p>
+                                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                                {new Date(t.dataCompra).toLocaleDateString('pt-BR', { timeZone: 'UTC' })} · {reembolso && 'Reembolso · '}{rotulosStatus[t.status] ?? 'Pendente'}
+                                            </p>
+                                        </div>
+                                        <span className="shrink-0 text-sm font-bold text-slate-800 dark:text-slate-100">{reembolso ? '−' : ''}{formatarMoeda(getMeuValor(t))}</span>
                                     </div>
-                                    <span className="shrink-0 text-sm font-bold text-slate-800 dark:text-slate-100">{formatarMoeda(getMeuValor(t))}</span>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     ) : (
                         <p className="rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/30 px-3 py-4 text-center text-sm text-slate-500 dark:text-slate-400">Nenhum lançamento nesta categoria no período.</p>

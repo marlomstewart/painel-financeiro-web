@@ -1,8 +1,15 @@
 # Estado atual — Web FinControle
 
-**Atualizado em:** 05/12/2026
+**Atualizado em:** 28/12/2026
 
 ## Objetivo atual
+
+O ajuste do Raio-X das metas identifica reembolsos e estornos pelo tipo e mostra
+o valor negativo e o status na lista. Os indicadores usam somente despesas pessoais
+da competência. Os reembolsos continuam reduzindo o gasto líquido usado na reserva e
+na previsão. Validação local com 115 testes, lint com 12 avisos e zero erros e build/PWA
+com 39 entradas no precache. A entrega está na branch `codex/raio-x-reembolsos`
+e aguarda promoção para produção.
 
 Metas mensais e trocas de peças estão em produção. Web `ec83c03c5560f0972939f685cd7e1f32b9ba4f43`
 está na `main` e foi confirmado no domínio público. O Dashboard edita a meta pelo Raio-X
