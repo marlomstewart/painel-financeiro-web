@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import assert from 'node:assert/strict'
 import { vi, test } from 'vitest'
 import { useDashboard } from './useDashboard'
@@ -517,9 +517,8 @@ test('abre o Raio-X de uma categoria estratégica sem progresso', () => {
   assert.equal(modal.alert.mock.calls.length, 1)
   assert.equal(modal.alert.mock.calls[0][1], 'Raio-X: Corte de Cabelo')
   render(modal.alert.mock.calls[0][0])
-  assert.equal(screen.getAllByText('Nenhum gasto no período.').length, 2)
+  assert.equal(screen.getAllByText('Nenhuma despesa na competência').length, 3)
   assert.ok(screen.getByText('Nenhum lançamento nesta categoria no período.'))
-  assert.ok(screen.getByText('em 0 transações'))
 })
 
 test('exibe os lançamentos da categoria no Raio-X', () => {
@@ -546,4 +545,57 @@ test('exibe os lançamentos da categoria no Raio-X', () => {
   assert.ok(screen.getByText('Barbearia completa'))
   assert.ok(screen.getByText('Corte simples'))
   assert.ok(screen.getByText('2 lançamentos'))
+})
+
+function renderizarRaioXDeAlimentacao(movimentos) {
+  const categoria = { id: 'alimentacao', nome: 'Alimentação', meta: 200, tipo: 'despesa' }
+  const lista = movimentos.map((movimento, id) => ({
+    id: String(id), categoria: categoria.nome, formaPagamento: 'pix', status: 'pago',
+    dataCompra: '2026-09-15', mesReferencia: 9, anoReferencia: 2026, ...movimento
+  }))
+  const props = criarProps({ mes: 9, ano: 2026 }, lista)
+  const { result } = renderHook(() => useDashboard({ ...props, categorias: [categoria] }))
+  const gastoLiquido = result.current.gCat[categoria.nome]
+  result.current.abrirDetalhesCategoria(categoria.nome, gastoLiquido, categoria.meta, categoria.tipo, categoria.id)
+  render(props.modal.alert.mock.lastCall[0])
+  return gastoLiquido
+}
+
+test('Raio-X distingue o reembolso do gasto pessoal usado nos indicadores', () => {
+  const gastoLiquido = renderizarRaioXDeAlimentacao([
+    {
+      descricao: 'Compra dividida', tipo: 'despesa', valorParcela: 160,
+      participantes: [{ nome: 'Ana', valorParcela: 60 }]
+    },
+    { descricao: 'Compra pessoal', tipo: 'despesa', valorParcela: 60 },
+    { descricao: 'Ajuste da loja', tipo: 'reembolso', valorParcela: 40 },
+    { descricao: 'Compra de outubro', tipo: 'despesa', valorParcela: 400, mesReferencia: 10 }
+  ])
+
+  assert.equal(gastoLiquido, 120)
+  const total = within(screen.getByText('Seu Total Atual vs Meta').parentElement)
+  assert.ok(total.getByText(/^R\$\s*120,00/))
+  const media = within(screen.getByText('Média do Seu Gasto').parentElement)
+  assert.ok(media.getByText(/^R\$\s*80,00$/))
+  assert.ok(media.getByText('em 2 despesas'))
+  assert.ok(within(screen.getByText('Maior Gasto (Seu)').parentElement).getByText(/^R\$\s*100,00$/))
+  assert.ok(within(screen.getByText('Menor Gasto (Seu)').parentElement).getByText(/^R\$\s*60,00$/))
+  const reembolso = within(screen.getByText('Ajuste da loja').parentElement.parentElement)
+  assert.ok(reembolso.getByText(/^−R\$\s*40,00$/))
+  assert.ok(reembolso.getByText(/Reembolso · Pago$/))
+  assert.ok(screen.getByText('3 lançamentos'))
+  assert.equal(screen.queryByText('Compra de outubro'), null)
+})
+
+test('Raio-X mantém a lista e deixa os indicadores vazios quando há só reembolsos', () => {
+  const gastoLiquido = renderizarRaioXDeAlimentacao([
+    { descricao: 'Ajuste do fornecedor', tipo: 'reembolso', valorParcela: 101.31, status: 'pendente' }
+  ])
+
+  assert.equal(gastoLiquido, -101.31)
+  assert.equal(screen.getAllByText('Nenhuma despesa na competência').length, 3)
+  const reembolso = within(screen.getByText('Ajuste do fornecedor').parentElement.parentElement)
+  assert.ok(reembolso.getByText(/^−R\$\s*101,31$/))
+  assert.ok(reembolso.getByText(/Reembolso · Pendente$/))
+  assert.ok(screen.getByText('1 lançamento'))
 })

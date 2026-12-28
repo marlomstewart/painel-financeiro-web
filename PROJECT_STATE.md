@@ -1,13 +1,30 @@
 # Estado atual — Web FinControle
 
-**Atualizado em:** 04/12/2026
+**Atualizado em:** 28/12/2026
 
 ## Objetivo atual
 
-Na branch local `codex/metas-por-competencia`, o Dashboard edita a meta apenas no mês
-atual de Fortaleza pelo Raio-X. A Garagem registra a troca pelo rastreador e mostra o KM
-da troca e a distância da peça anterior no Histórico Clínico. Os dois fluxos dependem da
-API na branch homônima. Pendentes a homologação no ambiente integrado e a publicação.
+O ajuste do Raio-X das metas identifica reembolsos e estornos pelo tipo e mostra
+o valor negativo e o status na lista. Os indicadores usam somente despesas pessoais
+da competência. Os reembolsos continuam reduzindo o gasto líquido usado na reserva e
+na previsão. Validação local com 115 testes, lint com 12 avisos e zero erros e build/PWA
+com 39 entradas no precache. O [PR Web #2](https://github.com/marlomstewart/painel-financeiro-web/pull/2)
+registra a CI e a liberação dessa entrega.
+
+### Entrega anterior de metas mensais e garagem
+
+A publicação de metas mensais e trocas de peças usou a Web `ec83c03c5560f0972939f685cd7e1f32b9ba4f43`,
+confirmada no domínio público. O Dashboard edita a meta pelo Raio-X
+apenas no mês atual de Fortaleza. A Garagem registra a troca e mostra o KM e a distância
+da peça anterior no Histórico Clínico. A API `1439297` foi publicada e verificada antes da Web.
+[Deploy da Vercel](https://vercel.com/marlom-stewart-s-projects/painel-financeiro-web/56kXyHuVMECX4LnJAoqLn6iAxM9F)
+
+A CI executou o commit da Web com 113 testes aprovados e build/PWA com 39 entradas. O lint
+local teve zero erros e 12 avisos. O domínio público respondeu HTTP 200 e serviu o bundle
+`index-CSBfvhff.js`, o chunk da Garagem e o service worker atualizado. O bundle aponta para
+`https://api.fincontrole.online/api`. Os fluxos autenticados foram exercitados com dados
+fictícios na prévia local. O smoke autenticado em produção segue pendente.
+[CI Web](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47589197303/job/145891309424)
 
 ### Entrega anterior de faturas
 
