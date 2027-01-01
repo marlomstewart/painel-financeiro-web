@@ -2,14 +2,51 @@
 
 **Atualizado em:** 01/01/2027
 
-## Objetivo atual
+## Produção e foco atual
 
-A importação usa o lançamento original, com competência de cobrança por participante em aberto e vencimento preservado. A API grava o lote de uma vez e aceita reenvio para o mesmo destino.
-A Receber mostra em janeiro a cobrança importada de dezembro com vencimento original. Uma dívida pode reunir a parcela importada e a regular no mesmo mês. A baixa pede a data efetiva e conserva o pagamento do titular. O Dashboard sincroniza a lista mantendo a janela do caixa e os lotes offline.
+- **Publicação Web:** a branch `main` alimenta `fincontrole.online` e
+  `www.fincontrole.online` pela Vercel. A revisão do aviso e de A Receber
+  usa o mesmo contrato da API `ac9e48f`. A execução do checkout desta revisão
+  fica em [CI Web na main](https://github.com/marlomstewart/painel-financeiro-web/actions/workflows/ci.yml?query=branch%3Amain).
+- **Importar pendências:** A Receber mostra o saldo em aberto no mês de destino
+  e mantém o vencimento original. O mesmo saldo entra uma vez nos totais e
+  no WhatsApp. A parcela importada e a regular podem aparecer no mesmo mês.
+  A baixa usa o mesmo participante, pede a data efetiva e mantém o pagamento
+  do titular independente. O Dashboard recarrega a janela do caixa sem
+  descartar os lotes offline.
+- **Evidência da entrega original da importação:** a
+  [CI 53172755491](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/53172755491/job/164658414598)
+  fez checkout de `e55d1f2`, aprovou 124 testes e gerou a PWA com 39 entradas
+  de precache. A Vercel registrou aquele SHA no deploy `dpl_2PwzhyMV5qJFD5A4GoLa41c8mzyc`.
+  O log daquele build registra `index-BkaGOuRt.js`,
+  `Cobrancas-Cph_RDBP.js` e `sw.js`. A leitura direta dos arquivos pelo domínio
+  customizado ficou limitada pela inspeção TLS da rede.
+- **Homologação da funcionalidade:** a composição de HML confirmou o PIX sintético
+  de R$ 100,00 em janeiro, vencido em 30/12/2026, e a baixa em 01/01/2027
+  com o pagamento do titular pendente. O par legado do relato já foi identificado
+  em leitura e segue pendente de ajuste individual.
+- **PWA e janela conjunta:** o build publicado é distinto da composição de
+  reconciliação. A [CI Web 47951387982](https://github.com/marlomstewart/painel-financeiro-web/actions/runs/47951387982/job/147090085418)
+  aprovou `651c145` / base `ec83c03` / merge `b39512a` com 140 testes.
+  A nova composição precisa preservar as entregas de produção e obter CI
+  própria. Produto aprovou preservar a fila existente. A troca automática do
+  service worker na transição conjunta final continua sem evidência.
+
+### Revisão do aviso de pendências e de A Receber
+
+O aviso identifica o saldo a receber de terceiros e informa quando a transação
+já consta como paga no Extrato. O saldo exibido considera só os participantes
+em aberto. O filtro e o lote de importação mantêm as mesmas regras.
+A Receber abre com cabeçalho e cobranças da competência. Recebimentos de outros
+meses ficam em uma seção recolhida, com contraste no tema escuro e ações preservadas.
+
+A suíte local passou com 124 testes, lint com zero erros e 12 avisos conhecidos,
+e build/PWA com 39 entradas de precache. O smoke em Chrome com dados sintéticos
+cobriu desktop e celular emulado (390 px).
 
 ### Entregas anteriores
 
-O ajuste do Raio-X das metas identifica reembolsos e estornos pelo tipo e mostra
+O ajuste do Raio-X das metas, publicado no merge `2aad923`, identifica reembolsos e estornos pelo tipo e mostra
 o valor negativo e o status na lista. Os indicadores usam somente despesas pessoais
 da competência. Os reembolsos continuam reduzindo o gasto líquido usado na reserva e
 na previsão. Validação local com 115 testes, lint com 12 avisos e zero erros e build/PWA
@@ -33,7 +70,7 @@ fictícios na prévia local. O smoke autenticado em produção segue pendente.
 
 ### Entrega anterior de faturas
 
-Publicação Web da separação entre total lançado, contas fixas a lançar e total previsto no
+Publicação Web em `f480b8d` da separação entre total lançado, contas fixas a lançar e total previsto no
 modal de faturas. A data exibida é a da cobrança em Fortaleza, enquanto o fechamento define a
 competência de destino. A conta gerada antecipadamente aparece uma vez na prévia e, a partir da
 data programada, no total lançado. O Resultado previsto considera apenas a fração pessoal.
@@ -76,6 +113,11 @@ participantes normalizados e parcelas de dívida; usa as rotas atuais da API com
 Testes Web 76/76, build/PWA e lint aprovados (12 avisos preexistentes, zero erros).
 Smoke autenticado do desfazer pendente. O usuário confirmou que marcar como recebido
 passou sem erro em 05/10.
+
+O [resumo por vencimento](https://github.com/marlomstewart/painel-financeiro-web/commit/a7becd8)
+agrupa a cobrança de WhatsApp por participante e data. O
+[rateio no modal de faturas](https://github.com/marlomstewart/painel-financeiro-web/commit/67e1fae)
+preserva a distinção entre valor da fatura e fração pessoal.
 
 ## Estado geral
 
@@ -188,7 +230,10 @@ passou sem erro em 05/10.
 - URLs internas migraram de parâmetros de consulta para caminhos semânticos; links antigos com
   `?tela=` ainda abrem e são normalizados no próximo estado da aplicação.
 
-## Trabalho em andamento
+## Acompanhamentos das entregas anteriores
+
+Os smokes e conferências abaixo registram pontos de verificação das entregas
+anteriores. A composição publicada e a janela conjunta estão no início do documento.
 
 - Alerta de estouro projetado do combustível publicado: conferir o modal autenticado em
   desktop/celular. Validar separadamente os abastecimentos que formam a previsão do calendário;
@@ -436,7 +481,13 @@ passou sem erro em 05/10.
   30 dias, 3 meses ou todo o histórico, sem alterar registros. O indicador passou a identificar o
   custo por dia útil e os dias úteis observados em Aracaju/SE. Teste focado e build concluíram com
   sucesso, preservando o aviso conhecido de chunk principal acima de 500 kB.
-## Próximos passos recomendados
+## Próximos passos
+
+Conferir a atualização da PWA instalada quando houver reteste da composição publicada.
+Na janela conjunta, reconciliar as novas bases e verificar o preview protegido e a
+troca automática do service worker com a API correspondente, preservando a fila.
+
+### Acompanhamentos anteriores
 
 - Atualizar a PWA publicada e conferir o alerta do Raio-X de gasolina no PC e
   celular. Conferir no planejamento a composição dos R$ 184,00 antes de concluir sobre os dados reais.

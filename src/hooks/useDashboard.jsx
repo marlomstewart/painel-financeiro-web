@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { ehPagamentoCredito, resolverCartao } from '../utils/cartaoUtils';
 import { montarConsultaTransacoes } from '../utils/janelaTransacoes';
-import { competenciaISO, podeImportarPendencia } from '../utils/competenciaCobranca';
+import { competenciaISO, participantesDaCobranca, podeImportarPendencia } from '../utils/competenciaCobranca';
 import { calcularFluxoProjetado, resolverMesEfetivo } from '../utils/fluxoProjetado';
 import { hojeEmFortaleza, mapearContasFixasCartao } from '../utils/contasFixasCartao';
 import { PrevisaoFatura } from '../components/PrevisaoFatura';
@@ -687,7 +687,30 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
     }, [API, getHeaders, showToast, pendenciasPassadas, setTransacoes, setDataVis, anoReal, mesReal, saldoConciliado]);
 
     const abrirModalPendencias = useCallback(() => {
-        modal.alert(<div className="space-y-3"><p className="text-sm"><b>{pendenciasPassadas.length}</b> pendência(s) antiga(s). Deseja importar para {nomesMeses[mesReal - 1]}?</p><div className="max-h-60 overflow-y-auto space-y-2 pr-2">{pendenciasPassadas.map(t => (<div key={t.id} className="border border-rose-200 bg-rose-50 p-3 rounded-lg flex justify-between"><div className="truncate"><p className="text-xs font-bold text-rose-800">{t.descricao}</p></div><span className="font-bold text-rose-700 text-sm">{formatarMoeda(t.valorParcela)}</span></div>))}</div><button type="button" onClick={() => { modal.close(); processarRolagemPendencias(); }} className="w-full mt-4 bg-rose-600 text-white font-bold py-3 rounded-lg shadow cursor-pointer">Importar</button></div>, '⚠️ Pendências');
+        modal.alert(
+            <div className="space-y-3">
+                <p className="text-sm"><b>{pendenciasPassadas.length}</b> pendência(s) antiga(s). Deseja importar para {nomesMeses[mesReal - 1]}?</p>
+                <ul className="max-h-60 overflow-y-auto space-y-2 pr-2">
+                    {pendenciasPassadas.map(t => {
+                        const saldoTerceiros = participantesDaCobranca(t)
+                            .filter(p => !p.recebido && Number(p.valorParcela) > 0)
+                            .reduce((soma, p) => soma + Math.round(Number(p.valorParcela) * 100), 0) / 100;
+                        return (
+                            <li key={t.id} className="border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 p-3 rounded-lg">
+                                <p className="text-sm font-bold text-rose-900 dark:text-rose-100">{t.descricao}</p>
+                                <div className="flex flex-wrap justify-between gap-x-3 text-sm text-rose-800 dark:text-rose-200">
+                                    <span>{saldoTerceiros > 0 ? 'A receber de terceiros' : 'Pagamento pendente'}</span>
+                                    <span className="font-bold">{formatarMoeda(saldoTerceiros || t.valorParcela)}</span>
+                                </div>
+                                {t.status === 'pago' && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Pagamento no Extrato: pago</p>}
+                            </li>
+                        );
+                    })}
+                </ul>
+                <button type="button" onClick={() => { modal.close(); processarRolagemPendencias(); }} className="w-full mt-4 bg-rose-600 text-white font-bold py-3 rounded-lg shadow cursor-pointer">Importar</button>
+            </div>,
+            '⚠️ Pendências'
+        );
     }, [modal, pendenciasPassadas, mesReal, processarRolagemPendencias]);
 
     const abrirDetalhesCategoria = useCallback((nCat, vGasto, vMeta, tCat, categoriaId) => {

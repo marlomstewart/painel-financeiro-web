@@ -612,7 +612,14 @@ test('importação na virada usa um único POST, informa a falha e permite reenv
     const dados = [
       { id: 'pix', descricao: 'Empréstimo pra João', status: 'pendente', valorParcela: 100, mesReferencia: 12, anoReferencia: 2026 },
       { id: 'cartao', descricao: 'Compartilhada', status: 'pago', formaPagamento: 'credito_1', valorParcela: 100,
-        mesReferencia: 12, anoReferencia: 2026, participantes: [{ id: 'bia', nome: 'Bia', valorParcela: 25, recebido: false }] },
+        mesReferencia: 12, anoReferencia: 2026, participantes: [
+          { id: 'bia', nome: 'Bia', valorParcela: 25, recebido: false },
+          { id: 'ana', nome: 'Ana', valorParcela: 30, recebido: true },
+        ] },
+      { id: 'paga', descricao: 'Dívida própria paga', status: 'pago', grupo_id: 'divida_propria',
+        valorParcela: 1041.50, mesReferencia: 10, anoReferencia: 2026 },
+      { id: 'vigente', descricao: 'Parcela do mês vigente', status: 'pendente', grupo_id: 'divida_propria',
+        valorParcela: 1041.50, mesReferencia: 1, anoReferencia: 2027 },
       { id: 'transferido', descricao: 'Importação antiga', status: 'transferido', valorParcela: 100, mesReferencia: 12, anoReferencia: 2026 },
     ]
     const props = criarProps({ mes: 12, ano: 2026 }, dados, { data: '2026-12-01', valor: 100 })
@@ -622,6 +629,13 @@ test('importação na virada usa um único POST, informa a falha e permite reenv
       result.current.abrirModalPendencias()
       const tela = render(props.modal.alert.mock.lastCall[0])
       assert.equal(screen.queryByText('Importação antiga'), null)
+      assert.equal(screen.queryByText('Dívida própria paga'), null)
+      assert.equal(screen.queryByText('Parcela do mês vigente'), null)
+      const compartilhada = within(screen.getByText('Compartilhada').closest('li'))
+      assert.ok(compartilhada.getByText('A receber de terceiros'))
+      assert.ok(compartilhada.getByText('Pagamento no Extrato: pago'))
+      assert.ok(compartilhada.getByText(/^R\$\s*25,00$/))
+      assert.ok(screen.getByText('Pagamento pendente'))
       fireEvent.click(screen.getByRole('button', { name: 'Importar' }))
       tela.unmount()
     }

@@ -173,6 +173,13 @@ test('AUD-007: recebimento antigo quitado fora da competência permite informar 
       isThirdParty: true, terceiro_recebido: true, formaPagamento: 'pix',
       participantes: [{ id: 'legado', legado: true, nome: 'Ana', valorParcela: 70, recebido: true, recebimento: null }] },
   ]} />)
+  const titulo = screen.getByRole('heading', { name: 'A Receber (Terceiros)' })
+  const resumo = screen.getByText('Recebimentos de outros meses (1)')
+  const historico = resumo.closest('details')
+  expect(titulo.compareDocumentPosition(historico) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(historico.open).toBe(false)
+  fireEvent.click(resumo)
+  expect(historico.open).toBe(true)
   expect(screen.getByText(/Recebido sem data histórica/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Informar data conhecida' }))
   expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('antiga', true, null, true)

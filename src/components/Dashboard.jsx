@@ -89,8 +89,8 @@ export function Dashboard({
                             <AlertTriangle className="w-4.5 h-4.5" strokeWidth={2} />
                         </div>
                         <div>
-                            <p className="text-sm font-bold text-rose-800 dark:text-rose-400">Você tem {pendenciasPassadas.length} conta(s) atrasada(s)!</p>
-                            <p className="text-xs text-rose-600 dark:text-rose-500 mt-0.5">Isso compromete a previsão analítica do seu saldo.</p>
+                            <p className="text-sm font-bold text-rose-800 dark:text-rose-400">Você tem {pendenciasPassadas.length} pendência(s) de outros meses.</p>
+                            <p className="text-xs text-rose-600 dark:text-rose-400 mt-0.5">Confira os pagamentos e valores a receber antes de importar.</p>
                         </div>
                     </div>
                     <button type="button" onClick={abrirModalPendencias} className="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white px-6 py-2.5 rounded-lg text-sm font-bold shadow transition cursor-pointer">Resolver</button>

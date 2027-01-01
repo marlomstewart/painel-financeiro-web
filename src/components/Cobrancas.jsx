@@ -329,16 +329,6 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
 
     return (
         <div className="p-4 md:p-6 space-y-6 w-full max-w-7xl mx-auto pb-24 animate-fade-in relative">
-            <section aria-label="Recebimentos registrados" className="space-y-2">
-                {recebimentosForaDoMes.map(t => (
-                    <div key={`${t.id}_${t.participanteId || 'legado'}`} className="p-3 rounded-xl border border-slate-300 dark:border-slate-700 text-sm">
-                        <p>{t.thirdPartyName} — {t.descricao}: {textoDataRecebimento(t)}</p>
-                        <button className="underline mr-4" onClick={() => marcarRecebidoTerceiro(t.id, true, t.participanteId, true)} disabled={Boolean(t.recebimento?.data_recebimento)}>Informar data conhecida</button>
-                        <button className="underline" onClick={() => marcarRecebidoTerceiro(t.id, true, t.participanteId)}>Cancelar marcação incorreta</button>
-                    </div>
-                ))}
-            </section>
-
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 md:p-6 rounded-2xl shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 transition-colors">
                 <div className="flex items-center gap-3">
                     <div className="hidden sm:flex items-center justify-center w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
@@ -450,8 +440,8 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
                                         <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">{item.nomePessoa}</p>
                                         <p className="text-sm font-black text-slate-800 dark:text-slate-200 line-clamp-2" title={item.descricao}>{item.descricao}</p>
                                         {item.isEmprestimo && <p className="text-xs text-slate-500">Empréstimo</p>}
-                                        <p className="text-xs text-slate-500">{textoDataRecebimento(item)}</p>
-                                        <button type="button" className="text-xs underline disabled:opacity-50" disabled={Boolean(item._pendingSync || item.recebimento?.data_recebimento)} onClick={() => marcarRecebidoTerceiro(item.id, true, item.participanteId, true)}>Informar data conhecida</button>
+                                        <p className="text-xs text-slate-600 dark:text-slate-300">{textoDataRecebimento(item)}</p>
+                                        <button type="button" className="text-xs text-blue-700 dark:text-blue-300 underline disabled:opacity-50" disabled={Boolean(item._pendingSync || item.recebimento?.data_recebimento)} onClick={() => marcarRecebidoTerceiro(item.id, true, item.participanteId, true)}>Informar data conhecida</button>
                                     </div>
                                     <span className="text-sm font-black text-emerald-700 dark:text-emerald-400 shrink-0">{formatarMoeda(item.valorCobradoCalculado)}</span>
                                 </div>
@@ -462,6 +452,26 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
                         ))}
                     </div>
                 </section>
+            )}
+
+            {recebimentosForaDoMes.length > 0 && (
+                <details className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 md:p-6 shadow-sm">
+                    <summary className="cursor-pointer font-bold text-slate-800 dark:text-slate-100">
+                        Recebimentos de outros meses ({recebimentosForaDoMes.length})
+                    </summary>
+                    <ul className="mt-4 space-y-2">
+                        {recebimentosForaDoMes.map(t => (
+                            <li key={`${t.id}_${t.participanteId || 'legado'}`} className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-slate-200">
+                                <p className="font-medium">{t.thirdPartyName} — {t.descricao}</p>
+                                <p className="text-xs text-slate-600 dark:text-slate-300">{textoDataRecebimento(t)}</p>
+                                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+                                    <button type="button" className="text-blue-700 dark:text-blue-300 underline disabled:opacity-50" onClick={() => marcarRecebidoTerceiro(t.id, true, t.participanteId, true)} disabled={Boolean(t._pendingSync || t.recebimento?.data_recebimento)}>Informar data conhecida</button>
+                                    <button type="button" className="text-amber-800 dark:text-amber-300 underline disabled:opacity-50" onClick={() => marcarRecebidoTerceiro(t.id, true, t.participanteId)} disabled={Boolean(t._pendingSync)}>Cancelar marcação incorreta</button>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </details>
             )}
 
             {/* 🔥 MODAL DE DETALHAMENTO */}
