@@ -1,8 +1,13 @@
 # Estado atual — Web FinControle
 
-**Atualizado em:** 28/12/2026
+**Atualizado em:** 01/01/2027
 
 ## Objetivo atual
+
+A importação usa o lançamento original, com competência de cobrança por participante em aberto e vencimento preservado. A API grava o lote de uma vez e aceita reenvio para o mesmo destino.
+A Receber mostra em janeiro a cobrança importada de dezembro com vencimento original. Uma dívida pode reunir a parcela importada e a regular no mesmo mês. A baixa pede a data efetiva e conserva o pagamento do titular. O Dashboard sincroniza a lista mantendo a janela do caixa e os lotes offline.
+
+### Entregas anteriores
 
 O ajuste do Raio-X das metas identifica reembolsos e estornos pelo tipo e mostra
 o valor negativo e o status na lista. Os indicadores usam somente despesas pessoais

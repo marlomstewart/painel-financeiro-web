@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { ehPagamentoCredito, resolverCartao } from '../utils/cartaoUtils';
-import { obterDesdeISO } from '../utils/janelaTransacoes';
+import { montarConsultaTransacoes } from '../utils/janelaTransacoes';
+import { competenciaISO, podeImportarPendencia } from '../utils/competenciaCobranca';
 import { calcularFluxoProjetado, resolverMesEfetivo } from '../utils/fluxoProjetado';
 import { hojeEmFortaleza, mapearContasFixasCartao } from '../utils/contasFixasCartao';
 import { PrevisaoFatura } from '../components/PrevisaoFatura';
@@ -648,21 +649,42 @@ export function useDashboard({ transacoes, setTransacoes, transacoesMes, categor
     }, [modal]);
 
     const pendenciasPassadas = useMemo(() => {
-        return transacoes.filter(t => t.status === 'pendente' && (t.anoReferencia < anoReal || (t.anoReferencia === anoReal && t.mesReferencia < mesReal)));
+        const destino = competenciaISO(anoReal, mesReal);
+        return transacoes.filter(t => podeImportarPendencia(t, destino));
     }, [transacoes, anoReal, mesReal]);
 
     const processarRolagemPendencias = useCallback(async () => {
         try {
-            const promessas = pendenciasPassadas.flatMap((t, index) => {
-                const reqUpdate = fetch(`${API}/transacoes/${t.id}`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ status: 'transferido', valorParcela: t.valorParcela }) });
-                const reqCreate = fetch(`${API}/transacoes`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ id: (Date.now() + index).toString(), descricao: `[Pendência ${nomesMeses[t.mesReferencia - 1]}] ${t.descricao}`, categoria: t.categoria, valorParcela: t.valorParcela, dataCompra: new Date(anoReal, mesReal - 1, new Date().getDate()).toISOString(), tipo: t.tipo, formaPagamento: t.formaPagamento, status: 'pendente', mesReferencia: mesReal, anoReferencia: anoReal, kmMoto: t.kmMoto || null, grupo_id: null }) });
-                return [reqUpdate, reqCreate];
+            const res = await fetch(`${API}/transacoes/importar-pendencias`, {
+                method: 'POST',
+                headers: getHeaders(),
+                body: JSON.stringify({
+                    ids: pendenciasPassadas.map(t => String(t.id)),
+                    mesReferencia: mesReal,
+                    anoReferencia: anoReal
+                })
             });
-            await Promise.all(promessas);
-            const resT = await fetch(`${API}/transacoes?desde=${obterDesdeISO()}`, { headers: getHeaders() });
-            if (resT.ok) { setTransacoes(await resT.json()); setDataVis({ mes: mesReal, ano: anoReal }); showToast('Pendências importadas!', 'success'); }
-        } catch (err) { showToast('Erro de conexão.', 'error'); }
-    }, [API, getHeaders, showToast, pendenciasPassadas, setTransacoes, setDataVis, anoReal, mesReal]);
+            if (!res.ok) {
+                const erro = await res.json().catch(() => null);
+                showToast(erro?.message || 'Não foi possível importar as pendências.', 'error');
+                return;
+            }
+        } catch {
+            showToast('Falha de conexão ao confirmar a importação. É seguro tentar novamente.', 'error');
+            return;
+        }
+        try {
+            const resT = await fetch(`${API}/transacoes?${montarConsultaTransacoes(saldoConciliado)}`, { headers: getHeaders() });
+            if (!resT.ok) throw new Error('Falha ao atualizar.');
+            const lancamentos = await resT.json();
+            const idsConfirmados = new Set(lancamentos.map(t => String(t.id)));
+            setTransacoes(atuais => [...lancamentos, ...atuais.filter(t => t._pendingSync && !idsConfirmados.has(String(t.id)))]);
+            setDataVis({ mes: mesReal, ano: anoReal });
+            showToast('Pendências importadas!', 'success');
+        } catch {
+            showToast('Pendências importadas. Recarregue a página para atualizar a lista.', 'error');
+        }
+    }, [API, getHeaders, showToast, pendenciasPassadas, setTransacoes, setDataVis, anoReal, mesReal, saldoConciliado]);
 
     const abrirModalPendencias = useCallback(() => {
         modal.alert(<div className="space-y-3"><p className="text-sm"><b>{pendenciasPassadas.length}</b> pendência(s) antiga(s). Deseja importar para {nomesMeses[mesReal - 1]}?</p><div className="max-h-60 overflow-y-auto space-y-2 pr-2">{pendenciasPassadas.map(t => (<div key={t.id} className="border border-rose-200 bg-rose-50 p-3 rounded-lg flex justify-between"><div className="truncate"><p className="text-xs font-bold text-rose-800">{t.descricao}</p></div><span className="font-bold text-rose-700 text-sm">{formatarMoeda(t.valorParcela)}</span></div>))}</div><button type="button" onClick={() => { modal.close(); processarRolagemPendencias(); }} className="w-full mt-4 bg-rose-600 text-white font-bold py-3 rounded-lg shadow cursor-pointer">Importar</button></div>, '⚠️ Pendências');

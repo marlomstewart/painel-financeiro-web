@@ -599,3 +599,49 @@ test('Raio-X mantém a lista e deixa os indicadores vazios quando há só reembo
   assert.ok(reembolso.getByText(/Reembolso · Pendente$/))
   assert.ok(screen.getByText('1 lançamento'))
 })
+
+test('importação na virada usa um único POST, informa a falha e permite reenviar a mesma seleção', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2027-01-01T03:00:00Z'))
+  const atualizar = vi.fn()
+    .mockResolvedValueOnce({ ok: false, json: async () => ({ message: 'Pendência alterada.' }) })
+    .mockResolvedValueOnce({ ok: true })
+    .mockResolvedValueOnce({ ok: true, json: async () => [{ id: 'pix', descricao: 'Importado' }] })
+  vi.stubGlobal('fetch', atualizar)
+  try {
+    const dados = [
+      { id: 'pix', descricao: 'Empréstimo pra João', status: 'pendente', valorParcela: 100, mesReferencia: 12, anoReferencia: 2026 },
+      { id: 'cartao', descricao: 'Compartilhada', status: 'pago', formaPagamento: 'credito_1', valorParcela: 100,
+        mesReferencia: 12, anoReferencia: 2026, participantes: [{ id: 'bia', nome: 'Bia', valorParcela: 25, recebido: false }] },
+      { id: 'transferido', descricao: 'Importação antiga', status: 'transferido', valorParcela: 100, mesReferencia: 12, anoReferencia: 2026 },
+    ]
+    const props = criarProps({ mes: 12, ano: 2026 }, dados, { data: '2026-12-01', valor: 100 })
+    props.modal.close = vi.fn()
+    const { result } = renderHook(() => useDashboard(props))
+    const abrirEImportar = () => {
+      result.current.abrirModalPendencias()
+      const tela = render(props.modal.alert.mock.lastCall[0])
+      assert.equal(screen.queryByText('Importação antiga'), null)
+      fireEvent.click(screen.getByRole('button', { name: 'Importar' }))
+      tela.unmount()
+    }
+    abrirEImportar()
+    await waitFor(() => assert.deepEqual(props.showToast.mock.lastCall, ['Pendência alterada.', 'error']))
+    assert.equal(atualizar.mock.calls.length, 1)
+    assert.equal(props.setTransacoes.mock.calls.length, 0)
+    abrirEImportar()
+    await waitFor(() => assert.deepEqual(props.setDataVis.mock.lastCall, [{ mes: 1, ano: 2027 }]))
+    assert.deepEqual(atualizar.mock.calls[0], atualizar.mock.calls[1])
+    assert.equal(atualizar.mock.calls[0][0], 'https://api.test/transacoes/importar-pendencias')
+    assert.deepEqual(JSON.parse(atualizar.mock.calls[0][1].body), { ids: ['pix', 'cartao'], mesReferencia: 1, anoReferencia: 2027 })
+    const consulta = new URL(atualizar.mock.calls[2][0])
+    assert.equal(consulta.searchParams.get('desdeCaixa'), '2026-12-01')
+    const atualizarLista = props.setTransacoes.mock.lastCall[0]
+    const loteLocal = { id: 'lote-local', _pendingSync: true }
+    assert.deepEqual(atualizarLista([{ id: 'pix', _pendingSync: true }, loteLocal ]),
+      [{ id: 'pix', descricao: 'Importado' }, loteLocal])
+  } finally {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})

@@ -7,6 +7,97 @@ const baseProps = {
   marcarRecebidoTerceiro: vi.fn(), modal: { confirm: vi.fn() }, showToast: vi.fn(), chavePix: '',
 }
 
+test('PIX importado de dezembro aparece uma vez em janeiro com vencimento, mensagem e baixa no lançamento original', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2027-01-05T12:00:00Z'))
+  const copiar = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { clipboard: { writeText: copiar } })
+  try {
+    const marcarRecebidoTerceiro = vi.fn()
+    const props = {
+      ...baseProps, marcarRecebidoTerceiro, modal: { confirm: vi.fn().mockResolvedValue(true) },
+      transacoes: [{
+        id: 'pix-original', descricao: 'Empréstimo pra João', categoria: 'Dívidas e Empréstimos',
+        mesReferencia: 1, anoReferencia: 2027, dataCompra: '2026-12-30', formaPagamento: 'pix',
+        isThirdParty: true, thirdPartyName: 'João', thirdPartyValue: 100,
+        importacao_pendencias: { origem: '2026-12', destino: '2027-01', cobrancas: {
+          legado: { competencia: '2027-01', vencimento: '2026-12-30' }
+        } }
+      }]
+    }
+    const tela = render(<Cobrancas {...props} dataVis={{ mes: 12, ano: 2026 }} />)
+    expect(screen.queryByRole('button', { name: /Marcar como Recebido/ })).toBeNull()
+    tela.rerender(<Cobrancas {...props} dataVis={{ mes: 1, ano: 2027 }} />)
+    expect(screen.getByText(/Vencido em 30\/12\/2026/)).toBeTruthy()
+    expect(screen.getByText('Total Restante (Geral)').parentElement.textContent).toContain('100,00')
+    expect(screen.getByText('Total do Mês').parentElement.textContent).toContain('100,00')
+    fireEvent.click(screen.getByRole('button', { name: /Copiar Cobrança Mensal/ }))
+    await waitFor(() => expect(copiar).toHaveBeenCalledTimes(1))
+    const mensagem = copiar.mock.calls[0][0].replace(/\u00a0/g, ' ')
+    expect(mensagem.match(/Empréstimo pra João/g)).toHaveLength(1)
+    expect(mensagem).toContain('Vencimento: 30/12/2026')
+    expect(mensagem).toContain('Total do Mês: R$ 100,00')
+    fireEvent.click(screen.getByRole('button', { name: /Marcar como Recebido/ }))
+    await waitFor(() => expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('pix-original', false, null))
+    const baixada = { ...props.transacoes[0], terceiro_recebido: true, participantes: [{
+      id: 'legado', legado: true, nome: 'João', valorParcela: 100, recebido: true,
+      recebimento: { data_recebimento: '2027-01-05' }
+    }] }
+    tela.rerender(<Cobrancas {...props} dataVis={{ mes: 1, ano: 2027 }} transacoes={[baixada]} />)
+    expect(screen.queryByRole('button', { name: /Marcar como Recebido/ })).toBeNull()
+    expect(screen.getByText('Recebido em 05/01/2027')).toBeTruthy()
+  } finally {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})
+
+test('compra compartilhada mantém a baixa de dezembro e mostra apenas a fração aberta em janeiro', async () => {
+  const marcarRecebidoTerceiro = vi.fn()
+  const props = { ...baseProps, marcarRecebidoTerceiro, modal: { confirm: vi.fn().mockResolvedValue(true) },
+    cartoes: [{ id: 'cartao', nome: 'Cartão', vencimento: 26 }],
+    transacoes: [{
+      id: 'compra', descricao: 'Compra compartilhada', mesReferencia: 12, anoReferencia: 2026,
+      dataCompra: '2026-12-20', formaPagamento: 'credito_cartao', status: 'pago',
+      participantes: [
+        { id: 'ana', nome: 'Ana', valorParcela: 40, recebido: true, recebimento: { data_recebimento: '2026-12-31' } },
+        { id: 'bia', nome: 'Bia', valorParcela: 25, recebido: false },
+      ],
+      importacao_pendencias: { origem: '2026-12', destino: '2027-01', cobrancas: {
+        'participante:bia': { competencia: '2027-01', vencimento: '2026-12-26' }
+      } }
+    }]
+  }
+  const tela = render(<Cobrancas {...props} dataVis={{ mes: 12, ano: 2026 }} />)
+  expect(screen.getByText('Recebido em 31/12/2026')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Marcar como Recebido/ })).toBeNull()
+  tela.rerender(<Cobrancas {...props} dataVis={{ mes: 1, ano: 2027 }} />)
+  expect(screen.getByRole('heading', { name: 'Bia' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Ana' })).toBeNull()
+  expect(screen.getByText('Total Restante (Geral)').parentElement.textContent).toContain('25,00')
+  fireEvent.click(screen.getByRole('button', { name: /Marcar como Recebido/ }))
+  await waitFor(() => expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('compra', false, 'bia'))
+})
+
+test('janeiro exibe a parcela importada e a parcela regular da mesma dívida sem duplicar o total geral', () => {
+  const parcela = (id, descricao, mesReferencia, anoReferencia, dataCompra, valorParcela) => ({
+    id, descricao, mesReferencia, anoReferencia, dataCompra, valorParcela, tipo: 'despesa',
+    grupo_id: 'divida_d1', isThirdParty: true, thirdPartyName: 'Carla'
+  })
+  const primeira = {
+    ...parcela('dezembro', 'Empréstimo (1/2)', 12, 2026, '2026-12-30', 65),
+    importacao_pendencias: { origem: '2026-12', destino: '2027-01', cobrancas: {
+      legado: { competencia: '2027-01', vencimento: '2026-12-30' }
+    } }
+  }
+  render(<Cobrancas {...baseProps} dataVis={{ mes: 1, ano: 2027 }}
+    dividas={[{ id: 'd1', descricao: 'Empréstimo', valor_parcela: 80, qtd_parcelas: 2, para_terceiros: 1, nome_terceiro: 'Carla' }]}
+    transacoes={[primeira, parcela('janeiro', 'Empréstimo (2/2)', 1, 2027, '2027-01-30', 80)]} />)
+  expect(screen.getAllByRole('button', { name: /Marcar como Recebido/ })).toHaveLength(2)
+  expect(screen.getByText('Total Restante (Geral)').parentElement.textContent).toContain('145,00')
+  expect(screen.getByText('Total do Mês').parentElement.textContent).toContain('145,00')
+})
+
 test.each(['WhatsApp no PC', 'WhatsApp no celular', 'cópia'])('mensagem de %s resume só as pendências da pessoa por vencimento, em ordem', async (canal) => {
   const usaWhatsApp = canal !== 'cópia'
   const celular = canal === 'WhatsApp no celular'
@@ -73,6 +164,30 @@ test.each(['WhatsApp no PC', 'WhatsApp no celular', 'cópia'])('mensagem de %s r
     abrir.mockRestore()
     vi.unstubAllGlobals()
   }
+})
+
+test('AUD-007: recebimento antigo quitado fora da competência permite informar data sem desmarcar', () => {
+  const marcarRecebidoTerceiro = vi.fn()
+  render(<Cobrancas {...baseProps} marcarRecebidoTerceiro={marcarRecebidoTerceiro} transacoes={[
+    { id: 'antiga', descricao: 'Compra antiga', mesReferencia: 8, anoReferencia: 2026, dataCompra: '2026-08-01',
+      isThirdParty: true, terceiro_recebido: true, formaPagamento: 'pix',
+      participantes: [{ id: 'legado', legado: true, nome: 'Ana', valorParcela: 70, recebido: true, recebimento: null }] },
+  ]} />)
+  expect(screen.getByText(/Recebido sem data histórica/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Informar data conhecida' }))
+  expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('antiga', true, null, true)
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar marcação incorreta' }))
+  expect(marcarRecebidoTerceiro).toHaveBeenLastCalledWith('antiga', true, null)
+})
+
+test('AUD-007: mostra a data recebida sem permitir redatação silenciosa', () => {
+  render(<Cobrancas {...baseProps} transacoes={[
+    { id: 'datada', descricao: 'Compra', mesReferencia: 9, anoReferencia: 2026, dataCompra: '2026-09-01', formaPagamento: 'pix',
+      participantes: [{ id: 'ana', nome: 'Ana', valorParcela: 70, recebido: true,
+        recebimento: { data_recebimento: '2026-10-01' } }] },
+  ]} />)
+  expect(screen.getByText(/Recebido em 01\/10\/2026/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Informar data conhecida' }).disabled).toBe(true)
 })
 
 test('mostra apenas pessoas com cobrança pendente na competência selecionada', () => {
@@ -184,7 +299,7 @@ test('desfaz recebimento legado mesmo quando não há mais cobranças pendentes'
   expect(screen.getByRole('heading', { name: 'Nenhuma cobrança pendente neste mês' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'Recebidos nesta competência' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Desfazer recebimento de Compra antiga para Mayara/ }))
-  await waitFor(() => expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('compra-legada', true, null))
+  await waitFor(() => expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('compra-legada', true, null, false, true))
 })
 
 test('desfaz somente a pessoa recebida de uma compra compartilhada', async () => {
@@ -201,7 +316,7 @@ test('desfaz somente a pessoa recebida de uma compra compartilhada', async () =>
 
   expect(screen.getByRole('heading', { name: 'Bia' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Desfazer recebimento de Compra compartilhada para Ana/ }))
-  await waitFor(() => expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('compartilhada-1', true, 'ana'))
+  await waitFor(() => expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('compartilhada-1', true, 'ana', false, true))
 })
 
 test('desfaz a parcela recebida de dívida da competência selecionada', async () => {
@@ -217,7 +332,7 @@ test('desfaz a parcela recebida de dívida da competência selecionada', async (
 
   expect(screen.getAllByRole('button', { name: /Desfazer recebimento/ })).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: /Desfazer recebimento/ }))
-  await waitFor(() => expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('parcela-setembro', true, undefined))
+  await waitFor(() => expect(marcarRecebidoTerceiro).toHaveBeenCalledWith('parcela-setembro', true, undefined, false, true))
 })
 
 test('cancelar o desfazer não altera o recebimento', async () => {

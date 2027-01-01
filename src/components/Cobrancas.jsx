@@ -2,6 +2,13 @@ import { useMemo, useState } from 'react';
 import { Handshake, Eye, CheckCircle2, MessageCircle, X, Landmark, CreditCard, Undo2 } from 'lucide-react';
 import { ehPagamentoCredito, resolverCartao } from '../utils/cartaoUtils';
 import { montarLinkWhatsApp } from '../utils/whatsappUtils';
+import { hojeEmFortaleza } from '../utils/contasFixasCartao';
+import { competenciaISO, participantesDaCobranca, referenciaDaCobranca } from '../utils/competenciaCobranca';
+
+const diaUTC = data => new Date(`${data}T00:00:00Z`);
+const formatarVencimento = (data, incluirAno) => data.toLocaleDateString('pt-BR', {
+    timeZone: 'UTC', day: '2-digit', month: '2-digit', ...(incluirAno && { year: 'numeric' })
+});
 
 /**
  * @file src/components/Cobrancas.jsx
@@ -11,6 +18,8 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
 
     const mesAtual = dataVis ? dataVis.mes : new Date().getMonth() + 1;
     const anoAtual = dataVis ? dataVis.ano : new Date().getFullYear();
+    const competenciaAtual = competenciaISO(anoAtual, mesAtual);
+    const hoje = diaUTC(hojeEmFortaleza());
 
     const [pessoaDetalhe, setPessoaDetalhe] = useState(null);
 
@@ -41,38 +50,38 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
             if (telefone && !pessoa.telefone) pessoa.telefone = telefone;
         };
 
-        // 1. PROCESSAR TRANSAÇÕES (Cartão/PIX)
+        const dividasDeTerceiros = (dividas ?? []).filter(d => (d.para_terceiros == 1 || d.isThirdParty)
+            && (d.nome_terceiro || d.thirdPartyName));
+        const dividasPorGrupo = new Set(dividasDeTerceiros.map(d => `divida_${d.id}`));
         transacoes.forEach(t => {
-            const participantes = Array.isArray(t.participantes) && t.participantes.length > 0
-                ? t.participantes
-                : (t.isThirdParty && t.thirdPartyName ? [{ id: null, nome: t.thirdPartyName, telefone: t.thirdPartyPhone, valorParcela: Number(t.thirdPartyValue) > 0 ? Number(t.thirdPartyValue) : Number(t.valorParcela || 0), recebido: Boolean(t.terceiro_recebido) }] : []);
-            if (participantes.length === 0) return;
-            // Parcelas de dívida geradas automaticamente (gerarLancamentosDoMesParaUsuario) também
-            // vêm marcadas como isThirdParty, pra entrar aqui — mas elas já são cobertas
-            // integralmente pela varredura de "dividas" logo abaixo (passo 2). Sem esse filtro, a
-            // mesma parcela é contada duas vezes: uma aqui, outra na varredura de dívidas.
-            if (t.categoria === 'Dívidas e Empréstimos') return;
-
-            const isMesAtual = t.mesReferencia === mesAtual && t.anoReferencia === anoAtual;
-
-            let dataVencimento = new Date(t.dataCompra);
+            const participantes = participantesDaCobranca(t);
+            // Parcelas de dívidas cadastradas entram no resumo do contrato.
+            if (participantes.length === 0 || dividasPorGrupo.has(t.grupo_id)) return;
+            let vencimentoPadrao = new Date(t.dataCompra);
             let nomeForma = 'PIX/Débito';
 
             if (ehPagamentoCredito(t.formaPagamento) && cartoes.length > 0) {
                 const cartao = resolverCartao(t.formaPagamento, cartoes);
                 if (cartao) {
-                    dataVencimento = new Date(t.anoReferencia, t.mesReferencia - 1, cartao.vencimento);
+                    const ultimoDia = new Date(Date.UTC(t.anoReferencia, t.mesReferencia, 0)).getUTCDate();
+                    vencimentoPadrao = new Date(Date.UTC(t.anoReferencia, t.mesReferencia - 1, Math.min(cartao.vencimento, ultimoDia)));
                     nomeForma = cartao.nome;
                 }
             }
 
             participantes.forEach(participante => {
+                const valorCobrado = Number(participante.valorParcela || 0);
+                if (valorCobrado <= 0) return;
+                const { competencia, vencimento } = referenciaDaCobranca(t, participante);
+                const isMesAtual = competencia === competenciaAtual;
                 const p = registrarNoMapa(participante.nome);
                 registrarTelefone(p, participante.telefone);
-                const valorCobrado = Number(participante.valorParcela || 0);
                 const itemFormatado = { ...t, participanteId: participante.legado ? null : participante.id, thirdPartyName: participante.nome,
                     thirdPartyPhone: participante.telefone, terceiro_recebido: Boolean(participante.recebido),
-                    valorCobradoCalculado: valorCobrado, dataVencimento, nomeForma, isTransacaoSimples: true };
+                    recebimento: participante.recebimento || null,
+                    competenciaCobranca: competencia, importada: Boolean(vencimento),
+                    valorCobradoCalculado: valorCobrado, dataVencimento: vencimento ? diaUTC(vencimento) : vencimentoPadrao,
+                    nomeForma, isTransacaoSimples: true };
                 p.todasTransacoes.push(itemFormatado);
                 if (!participante.recebido) {
                     p.totalPendenteGeral += valorCobrado;
@@ -88,14 +97,9 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
         });
 
         // 2. PROCESSAR DÍVIDAS (Empréstimos/Consórcios para Terceiros)
-        if (dividas && dividas.length > 0) {
-            dividas.forEach(d => {
-                // 🔥 VARIÁVEIS EXATAS DO SEU BANCO DE DADOS (Baseado no Console)
-                const flagTerceiro = d.para_terceiros == 1 || d.para_terceiros === true || d.isThirdParty;
+        if (dividasDeTerceiros.length > 0) {
+            dividasDeTerceiros.forEach(d => {
                 const nomeDoTerceiro = d.nome_terceiro || d.thirdPartyName;
-
-                if (!flagTerceiro || !nomeDoTerceiro) return;
-
                 const p = registrarNoMapa(nomeDoTerceiro);
                 registrarTelefone(p, d.telefone_terceiro);
 
@@ -106,16 +110,16 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
                 // As parcelas geradas depois do cadastro têm o recebimento gravado no Extrato.
                 // O contador inicial é apenas o histórico anterior à entrada no sistema e não
                 // pode apagar nem duplicar esses recebimentos reais.
-                const parcelasRecebidasNoExtrato = transacoes.filter(t =>
-                    t.grupo_id === `divida_${d.id}` &&
-                    t.tipo === 'despesa' &&
-                    t.terceiro_recebido === true
-                ).length;
-                const parcelasPagas = Math.min(qtdTotalParcelas, parcelasIniciais + parcelasRecebidasNoExtrato);
+                const parcelas = transacoes.filter(t => t.grupo_id === `divida_${d.id}` && t.tipo === 'despesa');
+                const parcelasRecebidas = parcelas.filter(t => t.terceiro_recebido === true);
+                const parcelasPagas = Math.min(qtdTotalParcelas, parcelasIniciais + parcelasRecebidas.length);
 
                 const parcelasPendentes = qtdTotalParcelas - parcelasPagas;
-                const valorPendenteTotal = parcelasPendentes * valorParcela;
-                const valorPagoTotal = parcelasPagas * valorParcela;
+                const valorDaParcela = t => Number(t.thirdPartyValue ?? t.valorParcela);
+                const parcelasNaoGeradas = Math.max(0, qtdTotalParcelas - parcelasIniciais - parcelas.length);
+                const valorPendenteTotal = parcelas.filter(t => !t.terceiro_recebido)
+                    .reduce((total, t) => total + valorDaParcela(t), parcelasNaoGeradas * valorParcela);
+                const valorPagoTotal = parcelasRecebidas.reduce((total, t) => total + valorDaParcela(t), parcelasIniciais * valorParcela);
 
                 p.todasTransacoes.push({
                     isDividaDeLongoPrazo: true,
@@ -128,12 +132,8 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
                     valorPago: valorPagoTotal
                 });
 
-                if (parcelasPendentes > 0) {
-                    p.totalPendenteGeral += valorPendenteTotal;
-                    p.totalPagoGeral += valorPagoTotal;
-                } else {
-                    p.totalPagoGeral += valorPagoTotal;
-                }
+                p.totalPendenteGeral += valorPendenteTotal;
+                p.totalPagoGeral += valorPagoTotal;
 
                 // 🔒 CORREÇÃO (2026-08-20): a pendência do mês NÃO vem mais de um contador solto
                 // (`parcelas_pagas_iniciais`) — ele é só o ponto de partida da dívida e também
@@ -143,18 +143,22 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
                 // Agora só existe pendência se a parcela REAL deste mês já foi gerada pelo motor
                 // (mesmo grupo_id usado lá) e ainda não foi marcada como recebida NELA — exatamente
                 // o mesmo controle (`terceiro_recebido` por transação) que as compras normais usam.
-                const parcelaDoMes = transacoes.find(t => t.grupo_id === `divida_${d.id}` && t.mesReferencia === mesAtual && t.anoReferencia === anoAtual);
-                if (parcelaDoMes) {
-                    const valorCobrado = Number(parcelaDoMes.thirdPartyValue) > 0 ? Number(parcelaDoMes.thirdPartyValue) : Number(parcelaDoMes.valorParcela || 0);
+                for (const parcelaDoMes of parcelas) {
+                    const { competencia, vencimento } = referenciaDaCobranca(parcelaDoMes, { legado: true });
+                    if (competencia !== competenciaAtual) continue;
+                    const valorCobrado = valorDaParcela(parcelaDoMes);
                     const numeroDaParcela = String(parcelaDoMes.descricao || '').match(/\((\d+\/\d+)\)$/)?.[1] || `${parcelasPagas + 1}/${qtdTotalParcelas}`;
                     const itemParcela = {
                         id: parcelaDoMes.id,
                         isEmprestimo: true,
                         descricao: `Parcela: ${d.descricao} (${numeroDaParcela})`,
                         valorCobradoCalculado: valorCobrado,
-                        dataVencimento: new Date(parcelaDoMes.dataCompra),
+                        dataVencimento: vencimento ? diaUTC(vencimento) : new Date(parcelaDoMes.dataCompra),
+                        competenciaCobranca: competencia,
+                        importada: Boolean(vencimento),
                         nomeForma: d.forma_pagamento || d.formaPagamento || 'Empréstimo',
                         terceiro_recebido: parcelaDoMes.terceiro_recebido,
+                        recebimento: parcelaDoMes.recebimentos?.find(r => r.participante_chave === 'legado') || null,
                         _pendingSync: parcelaDoMes._pendingSync
                     };
                     if (parcelaDoMes.terceiro_recebido) {
@@ -168,7 +172,7 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
         }
 
         return Object.values(mapa).sort((a, b) => b.totalMesAtual - a.totalMesAtual);
-    }, [transacoes, dividas, cartoes, mesAtual, anoAtual]);
+    }, [transacoes, dividas, cartoes, competenciaAtual]);
 
     const formatarMoeda = (valor) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -177,6 +181,11 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
     const cobrancasDoMes = cobrancasPorPessoa.filter(pessoa => pessoa.itensMesAtual.length > 0 && pessoa.totalMesAtual > 0);
     const recebidosDoMes = cobrancasPorPessoa.flatMap(pessoa =>
         pessoa.itensRecebidosMesAtual.map(item => ({ ...item, nomePessoa: pessoa.nomeExibicao })));
+    const recebimentosForaDoMes = cobrancasPorPessoa.flatMap(p => p.todasTransacoes).filter(t =>
+        t.terceiro_recebido && t.competenciaCobranca !== competenciaAtual);
+    const textoDataRecebimento = item => item.recebimento?.data_recebimento
+        ? `Recebido em ${String(item.recebimento.data_recebimento).slice(0, 10).split('-').reverse().join('/')}`
+        : 'Recebido sem data histórica';
 
     // Mantém só dígitos e prefixa 55 (Brasil) se a pessoa não tiver informado o código do país.
     // Decide pela quantidade de dígitos (DDD+número = 10 ou 11) em vez do prefixo, já que o
@@ -202,7 +211,7 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
         const totaisPorVencimento = new Map();
 
         itensOrdenados.forEach(item => {
-            const vencFormatado = item.dataVencimento.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: '2-digit', month: '2-digit' });
+            const vencFormatado = formatarVencimento(item.dataVencimento, item.importada);
             const valorFormatado = formatarMoeda(item.valorCobradoCalculado);
             const valorCentavos = Math.round(Number(item.valorCobradoCalculado) * 100);
             totaisPorVencimento.set(vencFormatado, (totaisPorVencimento.get(vencFormatado) || 0) + valorCentavos);
@@ -311,15 +320,24 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
 
     const handleDesfazerRecebimento = async (item) => {
         const confirmado = await modal.confirm(
-            `Desfazer o recebimento de ${formatarMoeda(item.valorCobradoCalculado)} referente a "${item.descricao}"? A cobrança voltará às pendências.`,
+            `Desfazer o recebimento de ${formatarMoeda(item.valorCobradoCalculado)} referente a "${item.descricao}"? A cobrança voltará às pendências e o histórico de caixa será corrigido. Esta ação não registra devolução de dinheiro.`,
             'Desfazer Recebimento',
             { confirmLabel: 'Sim, Desfazer', confirmColor: 'bg-amber-600 hover:bg-amber-700' }
         );
-        if (confirmado) await marcarRecebidoTerceiro(item.id, true, item.participanteId);
+        if (confirmado) await marcarRecebidoTerceiro(item.id, true, item.participanteId, false, true);
     };
 
     return (
         <div className="p-4 md:p-6 space-y-6 w-full max-w-7xl mx-auto pb-24 animate-fade-in relative">
+            <section aria-label="Recebimentos registrados" className="space-y-2">
+                {recebimentosForaDoMes.map(t => (
+                    <div key={`${t.id}_${t.participanteId || 'legado'}`} className="p-3 rounded-xl border border-slate-300 dark:border-slate-700 text-sm">
+                        <p>{t.thirdPartyName} — {t.descricao}: {textoDataRecebimento(t)}</p>
+                        <button className="underline mr-4" onClick={() => marcarRecebidoTerceiro(t.id, true, t.participanteId, true)} disabled={Boolean(t.recebimento?.data_recebimento)}>Informar data conhecida</button>
+                        <button className="underline" onClick={() => marcarRecebidoTerceiro(t.id, true, t.participanteId)}>Cancelar marcação incorreta</button>
+                    </div>
+                ))}
+            </section>
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 md:p-6 rounded-2xl shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 transition-colors">
                 <div className="flex items-center gap-3">
@@ -391,7 +409,7 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
                                                 <div className="min-w-0">
                                                     {item.isEmprestimo && <span className="inline-block px-1.5 py-0.5 rounded text-[8px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400 mb-1 uppercase tracking-wider">Empréstimo</span>}
                                                     <p className="text-sm font-black text-slate-800 dark:text-slate-200 line-clamp-2 leading-tight mb-1" title={item.descricao}>{item.descricao}</p>
-                                                    <p className="text-[10px] font-bold text-slate-500">Venc: {item.dataVencimento.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: '2-digit', month: '2-digit' })} <span className="uppercase text-slate-400">({item.nomeForma})</span></p>
+                                                    <p className="text-[10px] font-bold text-slate-500">{item.importada && item.dataVencimento < hoje ? 'Vencido em ' : 'Venc: '}{formatarVencimento(item.dataVencimento, item.importada)} <span className="uppercase text-slate-400">({item.nomeForma})</span></p>
                                                 </div>
                                                 <span className="text-sm font-black text-rose-600 dark:text-rose-400 shrink-0">{formatarMoeda(item.valorCobradoCalculado)}</span>
                                             </div>
@@ -432,6 +450,8 @@ export function Cobrancas({ transacoes = [], dividas = [], cartoes = [], dataVis
                                         <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">{item.nomePessoa}</p>
                                         <p className="text-sm font-black text-slate-800 dark:text-slate-200 line-clamp-2" title={item.descricao}>{item.descricao}</p>
                                         {item.isEmprestimo && <p className="text-xs text-slate-500">Empréstimo</p>}
+                                        <p className="text-xs text-slate-500">{textoDataRecebimento(item)}</p>
+                                        <button type="button" className="text-xs underline disabled:opacity-50" disabled={Boolean(item._pendingSync || item.recebimento?.data_recebimento)} onClick={() => marcarRecebidoTerceiro(item.id, true, item.participanteId, true)}>Informar data conhecida</button>
                                     </div>
                                     <span className="text-sm font-black text-emerald-700 dark:text-emerald-400 shrink-0">{formatarMoeda(item.valorCobradoCalculado)}</span>
                                 </div>
